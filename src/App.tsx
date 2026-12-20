@@ -6,9 +6,10 @@ const Scene = lazy(() => import('./scene/Scene'));
 
 function Join() {
   const [name, setName] = useState(() => localStorage.getItem('mini.name') || ''), [g, setG] = useState<'f' | 'm' | ''>((localStorage.getItem('mini.g') as 'f' | 'm') || '');
+  const [host, setHost] = useState(false), [code, setCode] = useState(() => (new URLSearchParams(location.search).get('code') || '').toUpperCase()), [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false), n = useGame((s) => s.notice), nk = useGame((s) => s.noticeKey);
   useEffect(() => { setBusy(false); }, [nk]);
-  const go = () => { if (!g || busy) return; localStorage.setItem('mini.name', name); localStorage.setItem('mini.g', g); setBusy(true); join(name.trim() || 'Guest', g); };
+  const go = () => { if (!g || busy) return; localStorage.setItem('mini.name', name); localStorage.setItem('mini.g', g); if (host ? !pw : !code.trim()) return; setBusy(true); join(name.trim() || 'Guest', g, host ? { pw } : { code: code.trim() }); };
   const Card = ({ v, ar, en, icon }: { v: 'f' | 'm'; ar: string; en: string; icon: string }) => (
     <button className={'gcard' + (g === v ? ' on' : '')} onClick={() => setG(v)} aria-pressed={g === v}><span className="gi">{icon}</span><b>{ar}</b><small>{en}</small></button>
   );
@@ -19,7 +20,11 @@ function Join() {
         <p className="sub">A small room for voice, camera and screen sharing</p>
         <input maxLength={16} placeholder="Your name · اسمك" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
         <div className="gender"><Card v="f" ar="امرأة" en="Woman" icon="♀" /><Card v="m" ar="رجل" en="Man" icon="♂" /></div>
-        <button className="go" disabled={!g || busy} onClick={go}>{busy ? '…' : 'Enter · دخول'}</button>
+        <div className="mode"><button className={host ? '' : 'on'} onClick={() => setHost(false)}>ضيف · Guest</button><button className={host ? 'on' : ''} onClick={() => setHost(true)}>مضيف · Host</button></div>
+        {host
+          ? <input type="password" autoComplete="current-password" placeholder="Host password · كلمة سر المضيف" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
+          : <input maxLength={12} autoCapitalize="characters" placeholder="Invite code · كود الدعوة" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && go()} />}
+        <button className="go" disabled={!g || busy || (host ? !pw : !code.trim())} onClick={go}>{busy ? '…' : 'Enter · دخول'}</button>
         {n && <div className="err" key={nk}>{n}</div>}
       </div>
     </div>

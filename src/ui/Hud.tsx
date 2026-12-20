@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Track } from 'livekit-client';
 import { useGame } from '../store';
 import { trackRefs, toggleMic, toggleCam, toggleScreen } from '../media';
-import { leave } from '../net';
+import { leave, requestInvite } from '../net';
 import { canShareScreen, isTouchDevice, touch } from '../config';
 
 function Video({ track, mirror, muted }: { track: Track; mirror?: boolean; muted?: boolean }) {
@@ -31,6 +31,17 @@ function Tiles() {
     </>
   );
 }
+function Invite() {
+  const code = useGame((s) => s.invite), [copied, setCopied] = useState(false);
+  const link = code ? `${location.origin}/?code=${code}` : '';
+  const copy = () => { void navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); };
+  return (
+    <div className="invite">
+      <button onClick={requestInvite}>＋ Invite · دعوة</button>
+      {code && <div className="icode"><b>{code}</b><small>one person, 12 h · لشخص واحد</small><button onClick={copy}>{copied ? '✓ copied' : 'Copy link · نسخ الرابط'}</button></div>}
+    </div>
+  );
+}
 function Joystick() {
   const base = useRef<HTMLDivElement>(null), knob = useRef<HTMLDivElement>(null), id = useRef(-1);
   const upd = (e: React.PointerEvent) => { const r = base.current!.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, z = (e.clientY - r.top - R) / R; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } touch.x = x; touch.z = z; knob.current!.style.transform = `translate(${x * R * 0.6}px,${z * R * 0.6}px)`; };
@@ -38,13 +49,14 @@ function Joystick() {
   return <div className="joy" ref={base} onPointerDown={(e) => { id.current = e.pointerId; (e.target as HTMLElement).setPointerCapture(e.pointerId); upd(e); }} onPointerMove={(e) => e.pointerId === id.current && upd(e)} onPointerUp={end} onPointerCancel={end}><div ref={knob} className="knob" /></div>;
 }
 export default function Hud() {
-  const m = useGame((s) => s.media), n = useGame((s) => s.notice), nk = useGame((s) => s.noticeKey), count = useGame((s) => Object.keys(s.players).length), max = useGame((s) => s.max);
+  const m = useGame((s) => s.media), n = useGame((s) => s.notice), nk = useGame((s) => s.noticeKey), count = useGame((s) => Object.keys(s.players).length), max = useGame((s) => s.max), admin = useGame((s) => s.admin);
   const [toast, setToast] = useState('');
   useEffect(() => { if (!n) return; setToast(n); const t = setTimeout(() => setToast(''), 4500); return () => clearTimeout(t); }, [nk, n]);
   const share = canShareScreen();
   return (
     <>
       <div className="topbar"><b>IOPsy <span>mini</span></b><em>{count}/{max}</em>{m.state !== 'on' && <i>{m.state === 'connecting' ? 'connecting audio…' : 'no audio'}</i>}</div>
+      {admin && <Invite />}
       <Tiles />
       {toast && <div className="toast" onClick={() => setToast('')}>{toast}</div>}
       {isTouchDevice() && <Joystick />}

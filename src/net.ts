@@ -3,30 +3,33 @@ import { live, useGame, type Person } from './store';
 import { connectMedia, disconnectMedia } from './media';
 
 let ws: WebSocket | null = null;
-export const myPos = { x: -2.6, z: 2.3, ry: Math.PI };
+/** s = seat index while sitting, -1 otherwise */
+export const myPos = { x: -2.6, z: 2.3, ry: Math.PI, s: -1 };
 
-export function join(name: string, g: 'f' | 'm') {
+export function join(name: string, g: 'f' | 'm', auth: { code?: string; pw?: string }) {
   ws?.close();
   const s = new WebSocket(WS_URL); ws = s;
-  s.onopen = () => s.send(JSON.stringify({ t: 'join', name, g }));
+  s.onopen = () => s.send(JSON.stringify({ t: 'join', name, g, ...auth }));
   s.onmessage = (e) => {
     const m = JSON.parse(e.data as string);
     const set = useGame.setState;
     if (m.t === 'welcome') {
       const players: Record<string, Person> = {};
-      for (const p of m.players) { players[p.id] = { id: p.id, name: p.name, g: p.g }; live.set(p.id, { x: p.x, z: p.z, ry: p.ry, mv: p.mv }); }
+      for (const p of m.players) { players[p.id] = { id: p.id, name: p.name, g: p.g }; live.set(p.id, { x: p.x, z: p.z, ry: p.ry, mv: p.mv, s: p.s ?? -1 }); }
       myPos.x = live.get(m.id)!.x; myPos.z = live.get(m.id)!.z; myPos.ry = live.get(m.id)!.ry;
-      set({ phase: 'in', myId: m.id, players, max: m.max });
+      set({ phase: 'in', myId: m.id, players, max: m.max, admin: !!m.admin });
       if (m.token) void connectMedia(m.token, m.lkUrl); else useGame.getState().notify('Voice and video are unavailable on this server.');
     } else if (m.t === 'join') {
-      live.set(m.p.id, { x: m.p.x, z: m.p.z, ry: m.p.ry, mv: m.p.mv });
+      live.set(m.p.id, { x: m.p.x, z: m.p.z, ry: m.p.ry, mv: m.p.mv, s: m.p.s ?? -1 });
       set((st) => ({ players: { ...st.players, [m.p.id]: { id: m.p.id, name: m.p.name, g: m.p.g } } }));
     } else if (m.t === 'leave') {
       live.delete(m.id); set((st) => { const p = { ...st.players }; delete p[m.id]; return { players: p }; });
     } else if (m.t === 'move') {
-      live.set(m.id, { x: m.x, z: m.z, ry: m.ry, mv: m.mv });
+      live.set(m.id, { x: m.x, z: m.z, ry: m.ry, mv: m.mv, s: m.s ?? -1 });
+    } else if (m.t === 'invite') {
+      set({ invite: m.code });
     } else if (m.t === 'error') {
-      useGame.getState().notify(m.code === 'full' ? 'The room is full (max 8). Try again later.' : 'Too many attempts, wait a minute.');
+      useGame.getState().notify(({ full: 'The room is full (max 8). Try again later. · الغرفة ممتلئة', code: 'Invalid or used invite code. · الكود غلط أو مستخدم', pw: 'Wrong admin password. · كلمة سر المضيف غلط' } as Record<string, string>)[m.code] || 'Too many attempts, wait a minute.');
       s.close();
     }
   };
@@ -37,5 +40,6 @@ export function leave() { const s = ws; ws = null; s?.close(); disconnectMedia()
 let last = 0;
 export function sendMove(mv: boolean) {
   const n = performance.now(); if (!ws || ws.readyState !== 1 || n - last < 80) return; last = n;
-  ws.send(JSON.stringify({ t: 'move', x: +myPos.x.toFixed(3), z: +myPos.z.toFixed(3), ry: +myPos.ry.toFixed(3), mv: mv ? 1 : 0 }));
+  ws.send(JSON.stringify({ t: 'move', x: +myPos.x.toFixed(3), z: +myPos.z.toFixed(3), ry: +myPos.ry.toFixed(3), mv: mv ? 1 : 0, s: myPos.s }));
 }
+export function requestInvite() { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'invite' })); }

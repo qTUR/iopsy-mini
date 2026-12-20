@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 export type EmoteName = 'wave' | 'chest' | 'clap' | 'nose' | 'thumb';
 interface Look { g: 'm' | 'f'; c?: number }
-interface BuiltAvatar { group: THREE.Group; sitting: boolean; setSit(v: boolean): void; retain(): void; release(): void; setExpression(): void; emote(n: EmoteName): void; update(dt: number, moving: boolean, speed: number): void }
+interface BuiltAvatar { group: THREE.Group; sitting: boolean; setSit(v: boolean, seatY?: number): void; retain(): void; release(): void; setExpression(): void; emote(n: EmoteName): void; update(dt: number, moving: boolean, speed: number): void }
 
 const cache = new Map<string, Promise<THREE.Object3D>>();
 const load = (g: 'm' | 'f', c = 0) => {
@@ -50,12 +50,12 @@ export function buildGlbAvatar(look: Look): BuiltAvatar {
     ready = true;
   });
 
-  const st = { phase: Math.random() * 6, blend: 0, run: 0, sit: 0, sitT: 0, t: Math.random() * 10, em: null as null | { n: EmoteName; t: number; d: number } };
+  const st = { phase: Math.random() * 6, blend: 0, run: 0, sit: 0, sitT: 0, seatY: 0.45, t: Math.random() * 10, em: null as null | { n: EmoteName; t: number; d: number } };
   const lerp = THREE.MathUtils.lerp;
   return {
     group: root,
     get sitting() { return st.sitT > 0.5; },
-    setSit(v) { st.sitT = v ? 1 : 0; },
+    setSit(v, y) { st.sitT = v ? 1 : 0; if (y !== undefined) st.seatY = y; },
     retain() { /* الأشكال مشتركة بين النسخ */ }, release() { /* */ }, setExpression() { /* الوجه مرسوم */ },
     emote(n) { st.em = { n, t: 0, d: n === 'clap' ? 3 : n === 'thumb' ? 2.2 : 2.4 }; },
     update(dt, moving, speed) {
@@ -72,14 +72,14 @@ export function buildGlbAvatar(look: Look): BuiltAvatar {
       const h = rig.hips;
       if (h) {
         const s = h.b.parent ? h.b.parent.getWorldScale(new THREE.Vector3()).y / root.getWorldScale(new THREE.Vector3()).y : 1;
-        h.b.position.y = hipY + (Math.abs(Math.cos(st.phase)) * lerp(0.025, 0.05, st.run) * b - sit * (hipY * s - 0.2)) / s;
+        h.b.position.y = hipY + (Math.abs(Math.cos(st.phase)) * lerp(0.025, 0.05, st.run) * b - sit * (hipY * s - (st.seatY + 0.1))) / s;
         turn(h, 0, 0, w * 0.03 * b);
       }
-      let bow = lerp(0.04, 0.16, st.run) * b + 0.05 * sit, headBow = 0;
+      let bow = lerp(0.04, 0.16, st.run) * b + -0.03 * sit, headBow = 0;
       const swing = lerp(0.5, 0.95, st.run) * b;
       // [يسار, يمين]: x للأمام سالب، z إنزال الذراع، el ثني المرفق
       let ay = [0, 0], ax = [-w * swing, w * swing], az = [-armDown, armDown], el = [-0.15 - Math.max(0, w) * lerp(0.3, 1.3, st.run) * b, -0.15 - Math.max(0, -w) * lerp(0.3, 1.3, st.run) * b];
-      ax = ax.map((v) => lerp(v, -0.5, sit)); el = el.map((v) => lerp(v, -0.7, sit));
+      ax = ax.map((v) => lerp(v, -0.3, sit)); el = el.map((v) => lerp(v, -1.35, sit));
       if (e > 0) {
         const R = 1; // اليد اليمنى للتحيّات
         if (en === 'wave') { az[R] = lerp(az[R], armDown - 2.3 + Math.sin(st.t * 14) * 0.15, e); ax[R] = lerp(ax[R], 0, e); el[R] = lerp(el[R], -0.4 + Math.sin(st.t * 14) * 0.4, e); }

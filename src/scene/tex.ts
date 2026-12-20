@@ -71,3 +71,95 @@ export function butterflyArt(body: string, wing: string, wing2: string) {
     g.strokeStyle = body; g.lineWidth = 2; g.beginPath(); g.moveTo(126, 62); g.quadraticCurveTo(116, 38, 104, 34); g.moveTo(130, 62); g.quadraticCurveTo(140, 38, 152, 34); g.stroke();
   });
 }
+
+// ---- room / sky textures (canvas-generated, no downloads) ----
+/** equirect sky: gradient, sun glow, soft clouds, two hill layers and a bumpy treeline just above the horizon */
+export function skyTexture() {
+  const W = 2048, H = 1024, hz = H / 2;
+  const t = canvasTex(W, H, (g) => {
+    const gr = g.createLinearGradient(0, 0, 0, hz);
+    gr.addColorStop(0, '#3f7fd0'); gr.addColorStop(0.45, '#79b4ea'); gr.addColorStop(0.8, '#b9dcf3'); gr.addColorStop(1, '#e3eef0');
+    g.fillStyle = gr; g.fillRect(0, 0, W, hz);
+    g.fillStyle = '#d8c7aa'; g.fillRect(0, hz, W, H - hz);
+    // sun glow (matches the directional light)
+    const sx = 0.441 * W, sy = 0.324 * H;
+    const sg = g.createRadialGradient(sx, sy, 0, sx, sy, 260); sg.addColorStop(0, 'rgba(255,248,220,.95)'); sg.addColorStop(0.08, 'rgba(255,240,200,.7)'); sg.addColorStop(0.3, 'rgba(255,235,190,.22)'); sg.addColorStop(1, 'rgba(255,235,190,0)');
+    g.fillStyle = sg; g.fillRect(0, 0, W, hz);
+    // clouds
+    for (let i = 0; i < 70; i++) {
+      const cx = rnd() * W, cy = hz - rr(30, 300) * (0.5 + rnd()), sc = rr(0.6, 1.6), n = 7 + ((rnd() * 7) | 0);
+      for (let k = 0; k < n; k++) {
+        const x = cx + (k - n / 2) * 26 * sc + rr(-10, 10), y = cy + rr(-10, 10) * sc, r = rr(28, 62) * sc;
+        const cg = g.createRadialGradient(x, y - r * 0.15, 0, x, y, r);
+        cg.addColorStop(0, 'rgba(255,255,255,.85)'); cg.addColorStop(0.55, 'rgba(255,255,255,.4)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = cg; g.save(); g.translate(x, y); g.scale(1.5, 0.62); g.translate(-x, -y); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore();
+      }
+    }
+    const ridge = (base: number, amp: number, col: string, f: number, ph: number) => {
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, hz + 6);
+      for (let x = 0; x <= W; x += 8) { const a = x / W * Math.PI * 2; g.lineTo(x, hz - base - amp * (0.5 + 0.28 * Math.sin(a * f + ph) + 0.15 * Math.sin(a * f * 2.7 + ph * 2) + 0.07 * Math.sin(a * f * 6.1))); }
+      g.lineTo(W, hz + 6); g.fill();
+    };
+    ridge(10, 46, '#a9c4d6', 5, 1); ridge(4, 30, '#8fb2b0', 7, 4);
+    // treeline of overlapping crowns
+    for (let x = 0; x < W; x += 6) {
+      const a = x / W * Math.PI * 2, top = 14 + 7 * Math.sin(a * 9 + 2) + 4 * Math.sin(a * 23), r = rr(9, 17);
+      g.fillStyle = `hsl(${105 + rr(-8, 8)} ${28 + rr(0, 12)}% ${30 + rr(0, 12)}%)`; g.beginPath(); g.arc(x, hz - top + r * 0.4, r, 0, 7); g.fill();
+    }
+    g.fillStyle = '#6c9150'; g.fillRect(0, hz - 2, W, 8);
+    const hg = g.createLinearGradient(0, hz - 40, 0, hz + 4); hg.addColorStop(0, 'rgba(227,238,240,0)'); hg.addColorStop(1, 'rgba(227,238,240,.55)'); g.fillStyle = hg; g.fillRect(0, hz - 40, W, 44);
+  }, undefined, true);
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.mapping = THREE.EquirectangularReflectionMapping; t.anisotropy = 4;
+  return t;
+}
+export function rugTexture() {
+  return canvasTex(1024, 768, (g) => {
+    g.fillStyle = '#efe4d0'; g.fillRect(0, 0, 1024, 768);
+    g.strokeStyle = '#b8603f'; g.lineWidth = 26; g.strokeRect(28, 28, 968, 712);
+    g.strokeStyle = '#2f5d6b'; g.lineWidth = 8; g.strokeRect(66, 66, 892, 636); g.strokeStyle = '#d9b46a'; g.lineWidth = 4; g.strokeRect(84, 84, 856, 600);
+    const dia = (cx: number, cy: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r * 0.7, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r * 0.7, cy); g.fill(); };
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const cx = 190 + i * 129, cy = 200 + j * 123; dia(cx, cy, 52, (i + j) % 2 ? '#2f5d6b' : '#b8603f'); dia(cx, cy, 26, '#efe4d0'); dia(cx, cy, 11, '#d9b46a'); }
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '80,50,30' : '255,250,240'},${rr(0.03, 0.09)})`; g.fillRect(rnd() * 1024, rnd() * 768, rr(1, 3), rr(1, 3)); }
+    for (let x = 0; x < 1024; x += 14) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(x, 0, 2, 768); }
+  });
+}
+export function fabricNoise() {
+  return canvasTex(128, 128, (g) => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 2) for (let x = 0; x < 128; x += 2) { const v = 110 + ((x + y) % 4 === 0 ? 40 : 0) + rr(-12, 12); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 2, 2); }
+  }, [3, 3], false);
+}
+export function plaidTexture(a: string, b: string, c: string) {
+  return canvasTex(256, 256, (g) => {
+    g.fillStyle = a; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = b + 'aa'; for (const p of [30, 110, 190]) { g.fillRect(p, 0, 22, 256); g.fillRect(0, p, 256, 22); }
+    g.fillStyle = c; for (const p of [8, 88, 168, 248]) { g.fillRect(p, 0, 3, 256); g.fillRect(0, p, 256, 3); }
+  });
+}
+export function paintingTexture(kind: 0 | 1 | 2) {
+  return canvasTex(384, 288, (g) => {
+    if (kind === 0) { // sunset hills
+      const s = g.createLinearGradient(0, 0, 0, 288); s.addColorStop(0, '#f4c98b'); s.addColorStop(0.55, '#f2a27a'); s.addColorStop(1, '#e8847a'); g.fillStyle = s; g.fillRect(0, 0, 384, 288);
+      g.fillStyle = '#fbe9b8'; g.beginPath(); g.arc(250, 120, 44, 0, 7); g.fill();
+      ['#c6735f', '#8e5a6b', '#52456b', '#2f3a5c'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, 288); for (let x = 0; x <= 384; x += 8) g.lineTo(x, 150 + i * 36 + Math.sin(x / 50 + i * 2) * 20); g.lineTo(384, 288); g.fill(); });
+    } else if (kind === 1) { // boho shapes
+      g.fillStyle = '#f3ead9'; g.fillRect(0, 0, 384, 288);
+      g.fillStyle = '#c8704c'; g.beginPath(); g.arc(120, 150, 80, Math.PI, 0); g.fill(); g.fillStyle = '#e0b25a'; g.beginPath(); g.arc(220, 170, 90, Math.PI, 0); g.fill(); g.fillStyle = '#3f6b63'; g.beginPath(); g.arc(300, 190, 70, Math.PI, 0); g.fill();
+      g.fillStyle = '#2b2b2b'; g.fillRect(40, 235, 300, 5);
+    } else { // botanical line art
+      g.fillStyle = '#f7f3ea'; g.fillRect(0, 0, 384, 288); g.strokeStyle = '#3f6b4a'; g.lineWidth = 3; g.beginPath(); g.moveTo(192, 270); g.bezierCurveTo(186, 180, 200, 110, 196, 30); g.stroke();
+      for (let i = 0; i < 9; i++) for (const sd of [-1, 1]) { const y = 250 - i * 24, l = 60 - i * 3.5; g.fillStyle = i % 2 ? '#5f9a6a' : '#3f6b4a'; g.beginPath(); g.moveTo(192, y); g.quadraticCurveTo(192 + sd * l * 0.6, y - 30, 192 + sd * l, y - 12); g.quadraticCurveTo(192 + sd * l * 0.5, y + 6, 192, y); g.fill(); }
+    }
+  });
+}
+/** soft dark blob used as a fake ambient-occlusion decal under furniture */
+export function blobTexture() {
+  return canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(0.6, 'rgba(0,0,0,.22)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+}
+export function beamTexture() {
+  return canvasTex(8, 128, (g) => { const r = g.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, 'rgba(255,240,200,0)'); r.addColorStop(1, 'rgba(255,240,200,.9)'); g.fillStyle = r; g.fillRect(0, 0, 8, 128); }, undefined, true);
+}
+
+export function wallAoTexture() { // vertical dark->clear gradient, drawn at wall bases / under the cornice
+  return canvasTex(8, 64, (g) => { const r = g.createLinearGradient(0, 0, 0, 64); r.addColorStop(0, 'rgba(60,40,20,0)'); r.addColorStop(1, 'rgba(60,40,20,.5)'); g.fillStyle = r; g.fillRect(0, 0, 8, 64); }, undefined, true);
+}

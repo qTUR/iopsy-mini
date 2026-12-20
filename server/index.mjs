@@ -12,17 +12,25 @@ const DIST = path.join(ROOT, 'dist');
 const PORT = Number(process.env.PORT || 3010);
 const MAX = Number(process.env.MAX_PLAYERS || 8);
 const ROOM = 'iopsy-mini';
+// Admin password lives only in the server env (never in the frontend). Without it the room stays closed to everyone.
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const CODE_TTL = 12 * 3600_000;
+/** invite code -> expiry (single use) */
+const invites = new Map();
+const newCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (const b of crypto.randomBytes(6)) c += A[b % A.length]; return c; };
+const sameStr = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
+const takeCode = (c) => { c = String(c || '').toUpperCase().trim(); const e = invites.get(c); if (!e) return false; invites.delete(c); return e > Date.now(); };
 const ORIGINS = (process.env.ALLOWED_ORIGIN || '').split(',').map((x) => x.trim()).filter(Boolean);
 const originOk = (o) => !ORIGINS.length || !o || ORIGINS.includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 
 startLiveKit();
 
-/** @type {Map<string, {id:string,name:string,g:'f'|'m',x:number,z:number,ry:number,mv:number,ws:any}>} */
+/** @type {Map<string, {id:string,name:string,g:'f'|'m',x:number,z:number,ry:number,mv:number,s:number,admin:boolean,ws:any}>} */
 const players = new Map();
 let nextId = 1;
 const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Guest';
-const pub = (p) => ({ id: p.id, name: p.name, g: p.g, x: p.x, z: p.z, ry: p.ry, mv: p.mv });
+const pub = (p) => ({ id: p.id, name: p.name, g: p.g, x: p.x, z: p.z, ry: p.ry, mv: p.mv, s: p.s, admin: p.admin });
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
 const all = (m, except) => { const s = JSON.stringify(m); for (const p of players.values()) if (p.id !== except && p.ws.readyState === 1) p.ws.send(s); };
 
@@ -62,17 +70,23 @@ wss.on('connection', (ws, req) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'join' && !me) {
       if (!rate(ip, 30, 60_000)) return send(ws, { t: 'error', code: 'rate' });
-      if (players.size >= MAX) return send(ws, { t: 'error', code: 'full' });
+      let admin = false;
+      if (m.pw) { if (!ADMIN_PASSWORD || !sameStr(m.pw, ADMIN_PASSWORD)) return send(ws, { t: 'error', code: 'pw' }); admin = true; }
+      else if (!takeCode(m.code)) return send(ws, { t: 'error', code: 'code' });
+      if (players.size >= MAX) { if (!admin) invites.set(String(m.code).toUpperCase().trim(), Date.now() + CODE_TTL); return send(ws, { t: 'error', code: 'full' }); }
       const id = 'p' + nextId++;
-      const p = { id, name: clean(m.name), g: m.g === 'f' ? 'f' : 'm', x: -3 + Math.random() * 2.2, z: 1.6 + Math.random() * 1.0, ry: Math.PI, mv: 0, ws };
+      const p = { id, name: clean(m.name), g: m.g === 'f' ? 'f' : 'm', x: -3 + Math.random() * 2.2, z: 1.6 + Math.random() * 1.0, ry: Math.PI, mv: 0, s: -1, admin, ws };
       me = p; players.set(id, p);
       let token = null; try { if (livekitRunning()) token = await makeToken(ROOM, id, p.name); } catch (e) { console.log('token', e.message); }
-      send(ws, { t: 'welcome', id, token, lkUrl: LK_PUBLIC_URL, players: [...players.values()].map(pub), max: MAX });
+      send(ws, { t: 'welcome', id, token, lkUrl: LK_PUBLIC_URL, players: [...players.values()].map(pub), max: MAX, admin });
       all({ t: 'join', p: pub(p) }, id);
     } else if (m.t === 'move' && me) {
       const f = (v, a, b) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : 0);
-      me.x = f(m.x, -3.4, 3.4); me.z = f(m.z, -2.9, 2.9); me.ry = f(m.ry, -10, 10); me.mv = m.mv ? 1 : 0;
-      all({ t: 'move', id: me.id, x: me.x, z: me.z, ry: me.ry, mv: me.mv }, me.id);
+      me.x = f(m.x, -3.4, 3.4); me.z = f(m.z, -2.9, 2.9); me.ry = f(m.ry, -10, 10); me.mv = m.mv ? 1 : 0; me.s = Number.isInteger(m.s) ? Math.max(-1, Math.min(31, m.s)) : -1;
+      all({ t: 'move', id: me.id, x: me.x, z: me.z, ry: me.ry, mv: me.mv, s: me.s }, me.id);
+    } else if (m.t === 'invite' && me?.admin) {
+      for (const [k, e] of invites) if (e < Date.now()) invites.delete(k);
+      const code = newCode(); invites.set(code, Date.now() + CODE_TTL); send(ws, { t: 'invite', code });
     }
   });
   ws.on('close', () => { if (me) { players.delete(me.id); all({ t: 'leave', id: me.id }); } });
