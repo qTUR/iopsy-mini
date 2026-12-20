@@ -1,0 +1,31 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useGame } from './store';
+import { join } from './net';
+import Hud from './ui/Hud';
+const Scene = lazy(() => import('./scene/Scene'));
+
+function Join() {
+  const [name, setName] = useState(() => localStorage.getItem('mini.name') || ''), [g, setG] = useState<'f' | 'm' | ''>((localStorage.getItem('mini.g') as 'f' | 'm') || '');
+  const [busy, setBusy] = useState(false), n = useGame((s) => s.notice), nk = useGame((s) => s.noticeKey);
+  useEffect(() => { setBusy(false); }, [nk]);
+  const go = () => { if (!g || busy) return; localStorage.setItem('mini.name', name); localStorage.setItem('mini.g', g); setBusy(true); join(name.trim() || 'Guest', g); };
+  const Card = ({ v, ar, en, icon }: { v: 'f' | 'm'; ar: string; en: string; icon: string }) => (
+    <button className={'gcard' + (g === v ? ' on' : '')} onClick={() => setG(v)} aria-pressed={g === v}><span className="gi">{icon}</span><b>{ar}</b><small>{en}</small></button>
+  );
+  return (
+    <div className="join">
+      <div className="jcard">
+        <h1>IOPsy <span>mini</span></h1>
+        <p className="sub">A small room for voice, camera and screen sharing</p>
+        <input maxLength={16} placeholder="Your name · اسمك" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
+        <div className="gender"><Card v="f" ar="امرأة" en="Woman" icon="♀" /><Card v="m" ar="رجل" en="Man" icon="♂" /></div>
+        <button className="go" disabled={!g || busy} onClick={go}>{busy ? '…' : 'Enter · دخول'}</button>
+        {n && <div className="err" key={nk}>{n}</div>}
+      </div>
+    </div>
+  );
+}
+export default function App() {
+  const phase = useGame((s) => s.phase);
+  return phase === 'join' ? <Join /> : <><Suspense fallback={<div className="loading">Loading the room…</div>}><Scene /></Suspense><Hud /></>;
+}

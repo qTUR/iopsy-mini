@@ -1,0 +1,22 @@
+# IOPsy mini
+
+A small 3D meeting room (max 8 people) with voice, camera and screen share. Pick woman or man, enter, walk around a cozy office with a garden view.
+
+Stack: Vite + React + TypeScript + react-three-fiber, a ~100-line Node WebSocket server, self-hosted LiveKit (SFU) for media.
+
+## Run locally
+```
+npm install
+npm run build
+npm start            # http://localhost:3010
+```
+Put `livekit-server(.exe)` in `bin/` (https://github.com/livekit/livekit/releases). Dev mode: `npm run dev` (client on :5190).
+Phones on the same Wi-Fi need HTTPS for mic/camera (browser rule) — use a tunnel or deploy per HOSTING.md.
+
+## Test
+`npm run test:e2e` (server running) — real Chrome with fake devices: gender join, voice packets received, camera, screen share, phone emulation.
+
+## Notes
+- Moderation: none needed here; nobody can switch on another person's mic/camera/screen (the server never offers it).
+- Screen share works from desktop browsers. Phone browsers (Chrome Android, Safari iOS) do not offer it at all; the button explains this.
+- Env: `PORT`, `MAX_PLAYERS`, `ALLOWED_ORIGIN`, `LK_EXTERNAL_IP=1`, `NODE_IP`, `LIVEKIT_PORT`, `VITE_SERVER`.

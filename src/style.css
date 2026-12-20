@@ -1,0 +1,35 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body,#root{margin:0;height:100%;overflow:hidden;background:#1d2742;font-family:system-ui,-apple-system,Segoe UI,Roboto,Tahoma,sans-serif;color:#fff;touch-action:none;user-select:none}
+canvas{display:block;touch-action:none}
+.join{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 0,#3d5a99,#1d2742 70%);padding:16px}
+.jcard{width:min(420px,100%);background:#fff;color:#1d2742;border-radius:22px;padding:28px 24px;box-shadow:0 24px 70px #0007;text-align:center}
+.jcard h1{margin:0;font-size:38px;letter-spacing:-1px}.jcard h1 span{color:#7a63c4}
+.sub{margin:6px 0 20px;color:#5b6784;font-size:14px}
+.jcard input{width:100%;font-size:17px;padding:14px;border:2px solid #d8def0;border-radius:12px;outline:none;text-align:center;user-select:text}
+.jcard input:focus{border-color:#7a63c4}
+.gender{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.gcard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:16px 8px;border:2px solid #d8def0;border-radius:16px;background:#f6f8fe;color:#1d2742;font:inherit;cursor:pointer}
+.gcard .gi{font-size:40px;line-height:1}.gcard b{font-size:20px}.gcard small{color:#6c7894}
+.gcard.on{border-color:#7a63c4;background:#efeaff;box-shadow:0 0 0 3px #7a63c433}
+.go{width:100%;padding:15px;border:0;border-radius:12px;background:#7a63c4;color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+.go:disabled{background:#c5c9d8;cursor:not-allowed}
+.err{margin-top:12px;color:#b3261e;font-size:14px}
+.loading{position:fixed;inset:0;display:grid;place-items:center;font-size:18px}
+.topbar{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;display:flex;gap:10px;align-items:center;background:#0008;padding:6px 12px;border-radius:20px;font-size:14px;backdrop-filter:blur(6px);z-index:5}
+.topbar span{color:#b9a8ff}.topbar em{font-style:normal;opacity:.8}.topbar i{font-style:normal;color:#ffd27a}
+.tiles{position:fixed;top:max(52px,calc(env(safe-area-inset-top) + 44px));left:12px;right:12px;display:flex;gap:8px;overflow-x:auto;z-index:4;pointer-events:none}
+.tile{position:relative;flex:0 0 auto;width:150px;height:112px;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 4px 16px #0006;pointer-events:auto;border:2px solid #fff3}
+.tile.screen{width:260px;height:146px}
+.tile video{width:100%;height:100%;object-fit:cover}.tile.screen video{object-fit:contain}
+.tile span{position:absolute;left:6px;bottom:4px;font-size:12px;background:#0008;padding:1px 7px;border-radius:8px}
+.bigview{position:fixed;inset:0;background:#000d;z-index:8;display:grid;place-items:center}
+.bigview video{max-width:100%;max-height:100%}.bigview span{position:absolute;bottom:14px;font-size:13px;opacity:.8}
+.bar{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:10px;background:#0009;padding:8px;border-radius:22px;backdrop-filter:blur(8px);z-index:6}
+.bar button{width:64px;height:58px;border:0;border-radius:14px;background:#2a3558;color:#fff;font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;gap:0}
+.bar button small{font-size:10px;opacity:.85}.bar button.on{background:#3aa66a}.bar button.dim{opacity:.45}.bar button.leave{background:#a23a3a}
+.toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#101830ee;padding:14px 18px;border-radius:14px;max-width:min(360px,90vw);text-align:center;z-index:9;font-size:15px}
+.joy{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:110px;width:130px;height:130px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff55;z-index:5;touch-action:none}
+.knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#ffffffaa}
+.tag{background:#0009;color:#fff;font-size:13px;padding:2px 9px;border-radius:10px;white-space:nowrap;border:2px solid transparent}
+.tag.speak{border-color:#4ade80;box-shadow:0 0 10px #4ade80}
+@media(max-width:600px){.tile{width:104px;height:78px}.tile.screen{width:180px;height:102px}.bar button{width:56px}}

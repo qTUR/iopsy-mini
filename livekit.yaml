@@ -1,0 +1,11 @@
+# LiveKit config for IOPsy mini. Ports come from env (see server/livekit.mjs); keys are generated in server/lk-keys.json.
+port: 7900
+rtc:
+  tcp_port: 7901       # TCP fallback when UDP is blocked
+  udp_port: 7902       # one UDP port for all media
+  use_external_ip: false
+logging:
+  level: info
+room:
+  empty_timeout: 120
+  max_participants: 10

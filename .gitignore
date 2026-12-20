@@ -1,0 +1,9 @@
+node_modules
+dist
+server/lk-keys.json
+server/livekit.runtime.yaml
+server/*.log
+bin/cloudflared.exe
+work
+*.log
+bin/*.exe
