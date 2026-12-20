@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { startLiveKit, livekitRunning, makeToken, proxyHttp, proxyUpgrade } from './livekit.mjs';
+import { startLiveKit, livekitRunning, LK_PUBLIC_URL, makeToken, proxyHttp, proxyUpgrade } from './livekit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -67,7 +67,7 @@ wss.on('connection', (ws, req) => {
       const p = { id, name: clean(m.name), g: m.g === 'f' ? 'f' : 'm', x: -3 + Math.random() * 2.2, z: 1.6 + Math.random() * 1.0, ry: Math.PI, mv: 0, ws };
       me = p; players.set(id, p);
       let token = null; try { if (livekitRunning()) token = await makeToken(ROOM, id, p.name); } catch (e) { console.log('token', e.message); }
-      send(ws, { t: 'welcome', id, token, players: [...players.values()].map(pub), max: MAX });
+      send(ws, { t: 'welcome', id, token, lkUrl: LK_PUBLIC_URL, players: [...players.values()].map(pub), max: MAX });
       all({ t: 'join', p: pub(p) }, id);
     } else if (m.t === 'move' && me) {
       const f = (v, a, b) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : 0);

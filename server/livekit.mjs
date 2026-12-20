@@ -27,7 +27,7 @@ const KEYS = loadKeys();
 
 let child = null;
 export function startLiveKit() {
-  if (process.env.NO_LIVEKIT || process.env.LIVEKIT_EXTERNAL) return null;
+  if (process.env.NO_LIVEKIT || process.env.LIVEKIT_URL) return null;
   const exe = process.env.LIVEKIT_BIN || path.join(ROOT, 'bin', process.platform === 'win32' ? 'livekit-server.exe' : 'livekit-server');
   if (!fs.existsSync(exe)) { console.log('[livekit] binary not found at ' + exe + ' — voice/video disabled (see HOSTING.md)'); return null; }
   let yml = fs.readFileSync(path.join(ROOT, 'livekit.yaml'), 'utf8')
@@ -44,7 +44,9 @@ export function startLiveKit() {
   console.log(`[livekit] up on ${LK_PORT} (media: TCP ${LK_TCP}, UDP ${LK_UDP})`);
   return child;
 }
-export const livekitRunning = () => !!child || !!process.env.LIVEKIT_EXTERNAL;
+// Hosted mode (LiveKit Cloud): set LIVEKIT_URL=wss://<project>.livekit.cloud + LIVEKIT_API_KEY + LIVEKIT_API_SECRET; no local binary, no /lk proxy.
+export const LK_PUBLIC_URL = process.env.LIVEKIT_URL || null;
+export const livekitRunning = () => !!child || !!LK_PUBLIC_URL;
 
 /** Everyone may publish mic/cam/screen; nobody can be switched on remotely. */
 export async function makeToken(room, id, name) {

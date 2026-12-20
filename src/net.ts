@@ -17,7 +17,7 @@ export function join(name: string, g: 'f' | 'm') {
       for (const p of m.players) { players[p.id] = { id: p.id, name: p.name, g: p.g }; live.set(p.id, { x: p.x, z: p.z, ry: p.ry, mv: p.mv }); }
       myPos.x = live.get(m.id)!.x; myPos.z = live.get(m.id)!.z; myPos.ry = live.get(m.id)!.ry;
       set({ phase: 'in', myId: m.id, players, max: m.max });
-      if (m.token) void connectMedia(m.token); else useGame.getState().notify('Voice and video are unavailable on this server.');
+      if (m.token) void connectMedia(m.token, m.lkUrl); else useGame.getState().notify('Voice and video are unavailable on this server.');
     } else if (m.t === 'join') {
       live.set(m.p.id, { x: m.p.x, z: m.p.z, ry: m.p.ry, mv: m.p.mv });
       set((st) => ({ players: { ...st.players, [m.p.id]: { id: m.p.id, name: m.p.name, g: m.p.g } } }));

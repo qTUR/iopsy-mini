@@ -23,7 +23,7 @@ function refresh(id: string, pubs: Iterable<{ source: Track.Source; track?: Trac
 }
 const refreshRemote = (p: RemoteParticipant) => refresh(p.identity, p.trackPublications.values());
 
-export async function connectMedia(token: string) {
+export async function connectMedia(token: string, url?: string | null) {
   if (room) return; const g = ++gen;
   setMedia({ state: 'connecting', error: undefined });
   try { LK ??= await import('livekit-client'); } catch (e) { setMedia({ state: 'off', error: (e as Error).message }); return; }
@@ -51,7 +51,7 @@ export async function connectMedia(token: string) {
   r.on(RoomEvent.Disconnected, () => { if (room === r) { room = null; setMedia({ state: 'off', mic: false, cam: false, screen: false }); } });
   r.on(RoomEvent.ConnectionStateChanged, (st) => { if (st === ConnectionState.Connected) setMedia({ state: 'on' }); });
   r.on(RoomEvent.MediaDevicesError, (e) => useGame.getState().notify(String(e?.message || e)));
-  try { await r.connect(LK_URL, token); setMedia({ state: 'on' }); r.remoteParticipants.forEach(refreshRemote); void r.startAudio().catch(() => {}); }
+  try { await r.connect(url || LK_URL, token); setMedia({ state: 'on' }); r.remoteParticipants.forEach(refreshRemote); void r.startAudio().catch(() => {}); }
   catch (e) { room = null; setMedia({ state: 'off', error: (e as Error).message }); useGame.getState().notify('Could not connect voice/video: ' + (e as Error).message); }
 }
 function syncLocal() {

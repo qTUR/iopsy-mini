@@ -1,0 +1,18 @@
+# Render free web service (no card for the free plan; sleeps after ~15 min idle, wakes on first visit).
+# Media goes through LiveKit Cloud (free plan): set LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET in the Render dashboard.
+services:
+  - type: web
+    name: iopsy-mini
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node server/index.mjs
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
