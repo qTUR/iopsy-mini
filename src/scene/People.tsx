@@ -5,11 +5,12 @@ import { buildGlbAvatar } from '../glbAvatar';
 import { live, useGame, type Person } from '../store';
 import { myPos, sendMove } from '../net';
 import { touch, isTouchDevice } from '../config';
-import { OBSTACLES, SEATS } from './Office';
+import { OBSTACLES, SEATS, ROOM } from './Office';
+import { blobTexture } from './tex';
 
 const keys: Record<string, boolean> = {};
 if (typeof window !== 'undefined') { addEventListener('keydown', (e) => { if ((e.target as HTMLElement)?.tagName !== 'INPUT') keys[e.code] = true; }); addEventListener('keyup', (e) => { keys[e.code] = false; }); }
-export const cam = { yaw: 0, pitch: 0.22 };
+export const cam = { yaw: 0, pitch: 0.2 };
 
 // ---- sitting: nearest free seat hint + toggle (E key / on-screen button) ----
 const seatUI = { hint: -1, seated: -1, subs: new Set<() => void>() };
@@ -30,6 +31,12 @@ export function SeatPrompt() {
   </button>;
 }
 
+// soft contact shadow: the room is light-baked, so avatars do not cast real shadows on it
+const blob = { m: null as THREE.MeshBasicMaterial | null };
+function Blob() {
+  blob.m ||= new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, toneMapped: false, opacity: 0.8 });
+  return <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1} material={blob.m}><planeGeometry args={[0.95, 0.95]} /></mesh>;
+}
 function Figure({ g, onMove }: { g: 'f' | 'm'; onMove: { current: { moving: boolean; s: number } } }) {
   const built = useMemo(() => buildGlbAvatar({ g, c: 0 }), [g]);
   useFrame((_, dt) => { const q = SEATS[onMove.current.s]; built.setSit(!!q, q?.y); built.update(Math.min(dt, 0.05), onMove.current.moving, 1); });
@@ -58,7 +65,7 @@ function Remote({ p }: { p: Person }) {
     o.rotation.y += Math.atan2(Math.sin(t.ry - o.rotation.y), Math.cos(t.ry - o.rotation.y)) * k; st.current.moving = !!t.mv; st.current.s = t.s;
     if (tg.current) tg.current.position.y += ((t.s >= 0 ? -0.42 : 0) - tg.current.position.y) * k;
   });
-  return <group ref={g}><Figure g={p.g} onMove={st} /><group ref={tg}><Tag p={p} me={false} /></group></group>;
+  return <group ref={g}><Blob /><Figure g={p.g} onMove={st} /><group ref={tg}><Tag p={p} me={false} /></group></group>;
 }
 const blocked = (x: number, z: number) => OBSTACLES.some(([a, b, c, d]) => x > a - 0.22 && x < b + 0.22 && z > c - 0.22 && z < d + 0.22);
 
@@ -87,7 +94,7 @@ function Me({ p }: { p: Person }) {
     if (myPos.s < 0 && moving) {
       const sp = (keys.ShiftLeft ? 3.2 : 2.0) * dt, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
       const dx = (ix * c + iz * s) * sp, dz = (-ix * s + iz * c) * sp;
-      const nx = Math.max(-3.25, Math.min(3.25, myPos.x + dx)), nz = Math.max(-2.75, Math.min(2.75, myPos.z + dz));
+      const nx = Math.max(ROOM.x0 + 0.3, Math.min(ROOM.x1 - 0.3, myPos.x + dx)), nz = Math.max(ROOM.z0 + 0.3, Math.min(ROOM.z1 - 0.3, myPos.z + dz));
       if (!blocked(nx, myPos.z)) myPos.x = nx; if (!blocked(myPos.x, nz)) myPos.z = nz;
       const want = Math.atan2(dx, dz); myPos.ry += Math.atan2(Math.sin(want - myPos.ry), Math.cos(want - myPos.ry)) * Math.min(1, dt * 12);
     }
@@ -99,12 +106,13 @@ function Me({ p }: { p: Person }) {
     look.current += ((myPos.s >= 0 ? 0.95 : 1.2) - look.current) * (1 - Math.exp(-dt * 6));
     sendMove(moving);
     if (g.current) { g.current.position.set(myPos.x, 0, myPos.z); g.current.rotation.y = myPos.ry; }
-    const D = innerWidth < innerHeight ? 4.8 : 3.3, cx = myPos.x + Math.sin(cam.yaw) * D * Math.cos(cam.pitch), cz = myPos.z + Math.cos(cam.yaw) * D * Math.cos(cam.pitch);
-    const px = Math.max(-3.3, Math.min(3.3, cx)), pz = Math.max(-2.8, Math.min(2.85, cz));
+    const D = innerWidth < innerHeight ? 4.8 : 3.4, cx = myPos.x + Math.sin(cam.yaw) * D * Math.cos(cam.pitch), cz = myPos.z + Math.cos(cam.yaw) * D * Math.cos(cam.pitch);
+    const hall = Math.abs(cx - 1.0) < 0.45 && cz > ROOM.z1 - 0.2; // camera may back out through the doorway so the wooden frame shows
+    const px = hall ? cx : Math.max(ROOM.x0 + 0.7, Math.min(ROOM.x1 - 0.25, cx)), pz = Math.max(ROOM.z0 + 0.25, Math.min(hall ? ROOM.z1 + 0.95 : ROOM.z1 - 0.2, cz));
     const cy = 1.15 + Math.sin(cam.pitch) * D;
-    camera.position.lerp(new THREE.Vector3(px, Math.min(cy, 2.5), pz), 1 - Math.exp(-dt * 12)); camera.lookAt(myPos.x, look.current, myPos.z);
+    camera.position.lerp(new THREE.Vector3(px, Math.min(cy, 2.8), pz), 1 - Math.exp(-dt * 12)); camera.lookAt(myPos.x, look.current, myPos.z);
   });
-  return <group ref={g}><Figure g={p.g} onMove={st} /><group ref={tg}><Tag p={p} me /></group></group>;
+  return <group ref={g}><Blob /><Figure g={p.g} onMove={st} /><group ref={tg}><Tag p={p} me /></group></group>;
 }
 export default function People() {
   const players = useGame((s) => s.players), me = useGame((s) => s.myId);

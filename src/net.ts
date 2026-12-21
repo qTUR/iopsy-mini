@@ -4,7 +4,7 @@ import { connectMedia, disconnectMedia } from './media';
 
 let ws: WebSocket | null = null;
 /** s = seat index while sitting, -1 otherwise */
-export const myPos = { x: -2.6, z: 2.3, ry: Math.PI, s: -1 };
+export const myPos = { x: 1.0, z: 3.8, ry: Math.PI, s: -1 };
 
 export function join(name: string, g: 'f' | 'm', auth: { code?: string; pw?: string }) {
   ws?.close();

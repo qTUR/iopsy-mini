@@ -75,7 +75,7 @@ wss.on('connection', (ws, req) => {
       else if (!takeCode(m.code)) return send(ws, { t: 'error', code: 'code' });
       if (players.size >= MAX) { if (!admin) invites.set(String(m.code).toUpperCase().trim(), Date.now() + CODE_TTL); return send(ws, { t: 'error', code: 'full' }); }
       const id = 'p' + nextId++;
-      const p = { id, name: clean(m.name), g: m.g === 'f' ? 'f' : 'm', x: -3 + Math.random() * 2.2, z: 1.6 + Math.random() * 1.0, ry: Math.PI, mv: 0, s: -1, admin, ws };
+      const p = { id, name: clean(m.name), g: m.g === 'f' ? 'f' : 'm', x: 0.6 + Math.random() * 0.8, z: 3.4 + Math.random() * 0.8, /* just inside the door, so the first view is framed by the doorway */ ry: Math.PI, mv: 0, s: -1, admin, ws };
       me = p; players.set(id, p);
       let token = null; try { if (livekitRunning()) token = await makeToken(ROOM, id, p.name); } catch (e) { console.log('token', e.message); }
       send(ws, { t: 'welcome', id, token, lkUrl: LK_PUBLIC_URL, players: [...players.values()].map(pub), max: MAX, admin });
