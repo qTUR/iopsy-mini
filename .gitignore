@@ -7,3 +7,5 @@ bin/cloudflared.exe
 work
 *.log
 bin/*.exe
+.wrangler
+.dev.vars
