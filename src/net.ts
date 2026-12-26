@@ -1,6 +1,7 @@
 import { WS_URL } from './config';
 import { live, useGame, type Person } from './store';
-import { connectMedia, disconnectMedia } from './media';
+import { connectMedia, disconnectMedia, useMesh } from './media';
+import { connectMesh, meshBits, meshLeave, meshSignal } from './mesh';
 
 let ws: WebSocket | null = null;
 /** s = seat index while sitting, -1 otherwise */
@@ -20,14 +21,20 @@ export function join(name: string, g: 'f' | 'm', auth: { code?: string; pw?: str
       for (const p of m.players) { players[p.id] = { id: p.id, name: p.name, g: p.g }; live.set(p.id, { x: p.x, z: p.z, ry: p.ry, mv: p.mv, s: p.s ?? -1 }); }
       myPos.x = live.get(m.id)!.x; myPos.z = live.get(m.id)!.z; myPos.ry = live.get(m.id)!.ry;
       set({ phase: 'in', myId: m.id, players, max: m.max, admin: !!m.admin });
-      if (m.token) void connectMedia(m.token, m.lkUrl); else useGame.getState().notify('Voice and video are unavailable on this server.');
+      if (m.token) void connectMedia(m.token, m.lkUrl);
+      else if (m.ice) { useMesh(); connectMesh(m.ice, m.id, m.players, (x) => { if (s.readyState === 1) s.send(JSON.stringify(x)); }); }
+      else useGame.getState().notify('Voice and video are unavailable on this server.');
     } else if (m.t === 'join') {
       live.set(m.p.id, { x: m.p.x, z: m.p.z, ry: m.p.ry, mv: m.p.mv, s: m.p.s ?? -1 });
       set((st) => ({ players: { ...st.players, [m.p.id]: { id: m.p.id, name: m.p.name, g: m.p.g } } }));
     } else if (m.t === 'leave') {
-      live.delete(m.id); set((st) => { const p = { ...st.players }; delete p[m.id]; return { players: p }; });
+      live.delete(m.id); meshLeave(m.id); set((st) => { const p = { ...st.players }; delete p[m.id]; return { players: p }; });
     } else if (m.t === 'move') {
       live.set(m.id, { x: m.x, z: m.z, ry: m.ry, mv: m.mv, s: m.s ?? -1 });
+    } else if (m.t === 'media') {
+      meshBits(m.id, m.v);
+    } else if (m.t === 'sig') {
+      meshSignal(m.from, m.d);
     } else if (m.t === 'stand') {
       seatTaken.f(m.s);
     } else if (m.t === 'invite') {

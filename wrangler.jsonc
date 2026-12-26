@@ -1,6 +1,6 @@
 {
   // IOPsy mini on Cloudflare (free plan). Build with `npm run build`, then `npx wrangler deploy`.
-  // Set in the dashboard, type Secret: ADMIN_PASSWORD, LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET.
+  // Secrets: ADMIN_PASSWORD, TURN_KEY_ID, TURN_KEY_API_TOKEN (Cloudflare Realtime). LiveKit instead: see cloudflare/worker.js.
   "name": "iopsy-mini",
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-12-01",

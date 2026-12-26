@@ -24,5 +24,6 @@ Phones on the same Wi-Fi need HTTPS for mic/camera (browser rule) — use a tunn
 ## Cloudflare (free plan)
 `cloudflare/worker.js` is the same room server as one Worker + one Durable Object, and the built site is served as static assets. Config: `wrangler.jsonc`.
 - Deploy: `npm run build`, then `npx wrangler deploy`.
-- Secrets, entered in the Cloudflare dashboard only (Settings > Variables and Secrets, type Secret): `ADMIN_PASSWORD`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. Without the first nobody can enter; without the other three the room works but has no voice, camera or screen share.
+- Voice, camera and screen go straight between the people in the room (`src/mesh.ts`), with Cloudflare Realtime TURN as the relay when a network blocks direct links. Each person uploads once per listener, so quality steps down as the room fills.
+- Secrets (Settings > Variables and secrets, type Secret): `ADMIN_PASSWORD`, without which nobody can enter, and `TURN_KEY_ID` + `TURN_KEY_API_TOKEN` from Realtime > TURN Server. If `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are all set, LiveKit is used instead.
 - Test: `cloudflare/test.mjs` (its first lines say how).

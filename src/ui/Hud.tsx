@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Track } from 'livekit-client';
 import { useGame } from '../store';
-import { trackRefs, toggleMic, toggleCam, toggleScreen } from '../media';
+import { trackRefs, type ShownTrack as Track } from '../tracks';
+import { toggleMic, toggleCam, toggleScreen } from '../media';
 import { leave, requestInvite } from '../net';
 import { canShareScreen, isTouchDevice, touch } from '../config';
 

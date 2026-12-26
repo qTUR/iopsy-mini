@@ -2,10 +2,14 @@
 import type { Room, Track, RemoteTrack, RemoteParticipant, LocalTrackPublication } from 'livekit-client';
 import { LK_URL, canShareScreen } from './config';
 import { useGame } from './store';
+import { trackRefs } from './tracks';
+import { disconnectMesh, meshToggle } from './mesh';
 
 type LKMod = typeof import('livekit-client');
 let LK: LKMod | null = null;
-export const trackRefs = new Map<string, { cam?: Track; screen?: Track }>();
+/** 'mesh' on Cloudflare (mesh.ts); LiveKit where the server hands out a LiveKit token */
+let via: 'livekit' | 'mesh' = 'livekit';
+export const useMesh = () => { via = 'mesh'; };
 let room: Room | null = null, gen = 0;
 const audioEls = new Map<string, HTMLMediaElement[]>();
 const setMedia = (p: Partial<ReturnType<typeof useGame.getState>['media']>) => useGame.setState((s) => ({ media: { ...s.media, ...p, v: s.media.v + 1 } }));
@@ -60,25 +64,24 @@ function syncLocal() {
   setMedia({ mic: lp.isMicrophoneEnabled, cam: lp.isCameraEnabled, screen: lp.isScreenShareEnabled });
 }
 export function disconnectMedia() {
-  const r = room; room = null; gen++; trackRefs.clear();
+  disconnectMesh(); const r = room; room = null; gen++; trackRefs.clear();
   audioEls.forEach((l) => l.forEach((e) => e.remove())); audioEls.clear();
   try { void r?.disconnect(); } catch { /* */ }
   setMedia({ state: 'off', mic: false, cam: false, screen: false, micOn: {}, speaking: {} });
 }
+const why = (e: Error) => { const m = e.name + ' ' + e.message; return /denied|NotAllowed|Permission/i.test(m) ? 'Permission denied — allow it in your browser settings.' : /NotFound|Requested device/i.test(m) ? 'No microphone/camera found.' : e.message; };
 async function toggle(what: 'mic' | 'cam' | 'screen') {
   const S = useGame.getState();
-  if (!room) return S.notify('Voice and video are not connected yet.');
+  if (via === 'livekit' && !room) return S.notify('Voice and video are not connected yet.');
   if (what === 'screen' && !canShareScreen()) return S.notify('Screen sharing is not available in phone browsers. Share from a computer.');
-  const lp = room.localParticipant;
+  if (via === 'mesh') { try { await meshToggle(what); } catch (e) { S.notify(why(e as Error)); } return; }
+  const lp = room!.localParticipant;
   const want = !(what === 'mic' ? lp.isMicrophoneEnabled : what === 'cam' ? lp.isCameraEnabled : lp.isScreenShareEnabled);
   try {
     if (what === 'mic') await lp.setMicrophoneEnabled(want);
     else if (what === 'cam') await lp.setCameraEnabled(want);
     else await lp.setScreenShareEnabled(want, want ? { audio: true, resolution: { width: 1920, height: 1080, frameRate: 15 }, contentHint: 'detail', selfBrowserSurface: 'exclude' } : undefined);
-  } catch (e) {
-    const m = (e as Error).name + ' ' + (e as Error).message;
-    S.notify(/denied|NotAllowed|Permission/i.test(m) ? 'Permission denied — allow it in your browser settings.' : /NotFound|Requested device/i.test(m) ? 'No microphone/camera found.' : (e as Error).message);
-  }
+  } catch (e) { S.notify(why(e as Error)); }
   syncLocal();
 }
 export const toggleMic = () => toggle('mic');

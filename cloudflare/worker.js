@@ -1,6 +1,7 @@
 // IOPsy mini on Cloudflare: the built site is served as static assets, and one Durable Object is the room.
 // Same messages as server/index.mjs, so the client and the Node/Render server keep working unchanged.
-// Secrets (Cloudflare dashboard only, never in code): ADMIN_PASSWORD, LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET.
+// Secrets (never in code): ADMIN_PASSWORD; TURN_KEY_ID + TURN_KEY_API_TOKEN (Cloudflare Realtime) for voice, camera and screen between people (src/mesh.ts).
+// If LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET are all set, LiveKit carries the media instead.
 import { DurableObject } from 'cloudflare:workers';
 
 const ROOM = 'iopsy-mini';
@@ -30,6 +31,16 @@ export async function makeToken(env, id, name) {
   });
   const key = await crypto.subtle.importKey('raw', enc.encode(env.LIVEKIT_API_SECRET.trim()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return body + '.' + b64u(await crypto.subtle.sign('HMAC', key, enc.encode(body)));
+}
+
+/** Addresses that help two browsers reach each other. Without the TURN key, or if Cloudflare doesn't answer, direct links still work on most networks. */
+async function iceServers(env) {
+  if (env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN) try {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, 'content-type': 'application/json' }, body: '{"ttl":86400}', signal: AbortSignal.timeout(4000) });
+    if (r.ok) return (await r.json()).iceServers;
+    console.log('turn', r.status);
+  } catch (e) { console.log('turn', e.message); }
+  return [{ urls: ['stun:stun.cloudflare.com:3478'] }];
 }
 
 export class Room extends DurableObject {
@@ -79,7 +90,7 @@ export class Room extends DurableObject {
   }
 
   async fetch(req) {
-    if (new URL(req.url).pathname === '/api/info') return Response.json({ name: 'IOPsy mini', online: this.inside().length, max: maxPlayers(this.env), media: mediaOn(this.env) }, { headers: { 'cache-control': 'no-store' } });
+    if (new URL(req.url).pathname === '/api/info') return Response.json({ name: 'IOPsy mini', online: this.inside().length, max: maxPlayers(this.env), media: mediaOn(this.env) ? 'livekit' : 'direct', relay: !!(this.env.TURN_KEY_ID && this.env.TURN_KEY_API_TOKEN) }, { headers: { 'cache-control': 'no-store' } });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ ip: req.headers.get('cf-connecting-ip') || '?', at: Date.now(), p: null });
@@ -88,10 +99,12 @@ export class Room extends DurableObject {
   }
 
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== 'string' || raw.length > 4096) return ws.close(1009, 'too big');
-    let m; try { m = JSON.parse(raw); } catch { return; }
-    const a = ws.deserializeAttachment(); if (!a || !m) return;
+    if (typeof raw !== 'string' || raw.length > 65536) return ws.close(1009, 'too big');
+    const a = ws.deserializeAttachment(); if (!a) return;
     const me = a.p;
+    if (!me && raw.length > 4096) return ws.close(1009, 'too big');
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m) return;
     if (m.t === 'join' && !me) return this.join(ws, a, m);
     if (m.t === 'move' && me) {
       const f = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
@@ -101,6 +114,10 @@ export class Room extends DurableObject {
       me.s = s;
       ws.serializeAttachment({ ...a, at: Date.now(), p: me });
       this.all({ t: 'move', id: me.id, x: me.x, z: me.z, ry: me.ry, mv: me.mv, s: me.s }, ws);
+    } else if (m.t === 'sig' && me && typeof m.to === 'string') { // WebRTC set-up, only for the person it names
+      const to = this.inside().find(([w, q]) => w !== ws && q.id === m.to); if (to) this.send(to[0], { t: 'sig', from: me.id, d: m.d });
+    } else if (m.t === 'media' && me) { // which of mic (1), camera (2), screen (4) are on
+      me.md = Number.isInteger(m.v) ? m.v & 7 : 0; ws.serializeAttachment({ ...a, at: Date.now(), p: me }); this.all({ t: 'media', id: me.id, v: me.md }, ws);
     } else if (m.t === 'invite' && me?.admin) {
       this.sql.exec('DELETE FROM invites WHERE exp < ?', Date.now());
       const code = newCode(); this.putCode(code); this.send(ws, { t: 'invite', code });
@@ -111,16 +128,18 @@ export class Room extends DurableObject {
     if (!this.rate(a.ip, 30, 60_000)) return this.send(ws, { t: 'error', code: 'rate' });
     const id = 'p' + crypto.randomUUID().slice(0, 8), name = clean(m.name), admin = !!m.pw;
     if (admin && !(this.env.ADMIN_PASSWORD && await sameStr(m.pw, this.env.ADMIN_PASSWORD))) return this.send(ws, { t: 'error', code: 'pw' });
-    let token = null; if (mediaOn(this.env)) try { token = await makeToken(this.env, id, name); } catch (e) { console.log('token', e.message); }
+    if (!admin && !this.sql.exec('SELECT 1 FROM invites WHERE code = ? AND exp > ?', normCode(m.code), Date.now()).toArray().length) return this.send(ws, { t: 'error', code: 'code' });
+    let token = null, ice = null;
+    if (mediaOn(this.env)) try { token = await makeToken(this.env, id, name); } catch (e) { console.log('token', e.message); } else ice = await iceServers(this.env);
     // No awaits from here on: the code check, the head count and taking the place happen in one step.
     if (ws.readyState !== 1 || ws.deserializeAttachment()?.p) return;
     if (!admin && !this.takeCode(m.code)) return this.send(ws, { t: 'error', code: 'code' });
     this.sweep();
     const max = maxPlayers(this.env);
     if (this.inside().length >= max) { if (!admin) this.putCode(normCode(m.code)); return this.send(ws, { t: 'error', code: 'full' }); }
-    const p = { id, name, g: m.g === 'f' ? 'f' : 'm', x: 0.6 + Math.random() * 0.8, z: 3.4 + Math.random() * 0.8, /* just inside the door */ ry: Math.PI, mv: 0, s: -1, admin };
+    const p = { id, name, g: m.g === 'f' ? 'f' : 'm', x: 0.6 + Math.random() * 0.8, z: 3.4 + Math.random() * 0.8, /* just inside the door */ ry: Math.PI, mv: 0, s: -1, md: 0, admin };
     ws.serializeAttachment({ ...a, at: Date.now(), p });
-    this.send(ws, { t: 'welcome', id, token, lkUrl: this.env.LIVEKIT_URL?.trim() || null, players: this.inside().map(([, q]) => q), max, admin });
+    this.send(ws, { t: 'welcome', id, token, lkUrl: this.env.LIVEKIT_URL?.trim() || null, ice, players: this.inside().map(([, q]) => q), max, admin });
     this.all({ t: 'join', p }, ws);
   }
 

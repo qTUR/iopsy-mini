@@ -26,6 +26,8 @@ tx(B, { t: 'move', x: -3.3, z: -5.43, ry: 20, mv: 0, s: 0 }); { const m = await 
 tx(A, { t: 'move', x: -3.3, z: -5.43, ry: 0, mv: 0, s: 0 }); ok((await get(A, 'stand'))?.s === 0 && (await get(B, 'move'))?.s === -1, 'a taken seat is refused');
 tx(A, { t: 'move', x: -2.4, z: -5.43, ry: 0, mv: 0, s: 1 }); ok((await get(B, 'move'))?.s === 1, 'the free seat beside it works');
 ok(!(await get(B, 'move', 300)), 'a mover gets no echo');
+tx(B, { t: 'sig', to: a.id, d: { x: 'y'.repeat(20000) } }); { const m = await get(A, 'sig'); ok(m?.from === b.id && m.d.x.length === 20000, 'set-up messages reach the person they name'); }
+tx(B, { t: 'media', v: 255 }); ok((await get(A, 'media'))?.v === 7, 'mic and camera state is shared');
 tx(B, { t: 'invite' }); ok(!(await get(B, 'invite', 500)), 'a guest cannot make codes');
 B.send('{"t":"ping"}'); ok(await get(B, 'pong'), 'heartbeat answered');
 if (process.env.IDLE) { console.log('idle 15 s, so the room sleeps'); await new Promise((r) => setTimeout(r, 15000)); tx(B, { t: 'move', x: 1, z: 1, ry: 0, mv: 0, s: -1 }); ok((await get(A, 'move'))?.x === 1, 'still works after sleeping'); }
