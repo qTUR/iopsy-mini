@@ -20,3 +20,9 @@ Phones on the same Wi-Fi need HTTPS for mic/camera (browser rule) — use a tunn
 - Moderation: none needed here; nobody can switch on another person's mic/camera/screen (the server never offers it).
 - Screen share works from desktop browsers. Phone browsers (Chrome Android, Safari iOS) do not offer it at all; the button explains this.
 - Env: `PORT`, `MAX_PLAYERS`, `ALLOWED_ORIGIN`, `LK_EXTERNAL_IP=1`, `NODE_IP`, `LIVEKIT_PORT`, `VITE_SERVER`.
+
+## Cloudflare (free plan)
+`cloudflare/worker.js` is the same room server as one Worker + one Durable Object, and the built site is served as static assets. Config: `wrangler.jsonc`.
+- Deploy: `npm run build`, then `npx wrangler deploy`.
+- Secrets, entered in the Cloudflare dashboard only (Settings > Variables and Secrets, type Secret): `ADMIN_PASSWORD`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. Without the first nobody can enter; without the other three the room works but has no voice, camera or screen share.
+- Test: `cloudflare/test.mjs` (its first lines say how).

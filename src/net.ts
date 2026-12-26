@@ -37,9 +37,12 @@ export function join(name: string, g: 'f' | 'm', auth: { code?: string; pw?: str
 }
 // A page reload is the cleanest way out of the 3D view (avoids a React/drei unmount race).
 export function leave() { const s = ws; ws = null; s?.close(); disconnectMedia(); location.reload(); }
-let last = 0;
+let last = 0, sent = '';
 export function sendMove(mv: boolean) {
   const n = performance.now(); if (!ws || ws.readyState !== 1 || n - last < 80) return; last = n;
-  ws.send(JSON.stringify({ t: 'move', x: +myPos.x.toFixed(3), z: +myPos.z.toFixed(3), ry: +myPos.ry.toFixed(3), mv: mv ? 1 : 0, s: myPos.s }));
+  const m = JSON.stringify({ t: 'move', x: +myPos.x.toFixed(3), z: +myPos.z.toFixed(3), ry: +myPos.ry.toFixed(3), mv: mv ? 1 : 0, s: myPos.s });
+  if (m === sent) return; sent = m; ws.send(m); // standing still sends nothing
 }
+// Heartbeat: the Cloudflare room answers it without waking up and drops people whose device vanished. The exact text matters. The Node server ignores it.
+setInterval(() => { if (ws?.readyState === 1) ws.send('{"t":"ping"}'); }, 20_000);
 export function requestInvite() { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'invite' })); }
