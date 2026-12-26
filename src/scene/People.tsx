@@ -3,13 +3,13 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { buildGlbAvatar } from '../glbAvatar';
 import { live, useGame, type Person } from '../store';
-import { myPos, sendMove } from '../net';
+import { myPos, seatTaken, sendMove } from '../net';
 import { touch, isTouchDevice } from '../config';
 import { OBSTACLES, SEATS, ROOM } from './Office';
 import { blobTexture } from './tex';
 
 const keys: Record<string, boolean> = {};
-if (typeof window !== 'undefined') { addEventListener('keydown', (e) => { if ((e.target as HTMLElement)?.tagName !== 'INPUT') keys[e.code] = true; }); addEventListener('keyup', (e) => { keys[e.code] = false; }); }
+if (typeof window !== 'undefined') { addEventListener('keydown', (e) => { if ((e.target as HTMLElement)?.tagName !== 'INPUT') keys[e.code] = true; }); addEventListener('keyup', (e) => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); /* switching windows mid-step must not leave a key held */ }
 export const cam = { yaw: 0, pitch: 0.2 };
 
 // ---- sitting: nearest free seat hint + toggle (E key / on-screen button) ----
@@ -20,13 +20,14 @@ export function toggleSeat() {
   if (myPos.s >= 0) { const q = SEATS[myPos.s]; myPos.s = -1; myPos.x = q.exit[0]; myPos.z = q.exit[1]; return; }
   if (seatUI.hint >= 0 && !taken(seatUI.hint)) myPos.s = seatUI.hint;
 }
+seatTaken.f = (s) => { if (myPos.s === s) { toggleSeat(); useGame.getState().notify('Someone just took this seat. · المكان انحجز'); } };
 if (typeof window !== 'undefined') addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && (e.target as HTMLElement)?.tagName !== 'INPUT') toggleSeat(); });
 export function SeatPrompt() {
   const [, bump] = useState(0);
   useEffect(() => { const f = () => bump((n) => n + 1); seatUI.subs.add(f); return () => { seatUI.subs.delete(f); }; }, []);
   const sit = seatUI.seated >= 0; if (!sit && seatUI.hint < 0) return null;
   const go = (e: { preventDefault(): void }) => { e.preventDefault(); toggleSeat(); };
-  return <button onPointerDown={go} style={{ position: 'fixed', left: '50%', bottom: isTouchDevice() ? 118 : 104, transform: 'translateX(-50%)', zIndex: 20, padding: '12px 22px', borderRadius: 999, border: '1px solid rgba(255,255,255,.35)', background: 'rgba(30,24,20,.78)', color: '#fff', font: '600 16px system-ui,sans-serif', backdropFilter: 'blur(6px)', cursor: 'pointer', touchAction: 'manipulation' }}>
+  return <button onPointerDown={go} style={{ position: 'fixed', ...(isTouchDevice() ? { right: 18, bottom: 150 } : { left: '50%', bottom: 104, transform: 'translateX(-50%)' }), /* phones: right thumb, clear of the joystick */ zIndex: 20, padding: '12px 22px', borderRadius: 999, border: '1px solid rgba(255,255,255,.35)', background: 'rgba(30,24,20,.78)', color: '#fff', font: '600 16px system-ui,sans-serif', backdropFilter: 'blur(6px)', cursor: 'pointer', touchAction: 'manipulation' }}>
     {sit ? 'Stand · قف' : 'Sit · اجلس'}{!isTouchDevice() && <span style={{ opacity: 0.7, marginLeft: 8 }}>[E]</span>}
   </button>;
 }

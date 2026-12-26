@@ -5,6 +5,8 @@ import { connectMedia, disconnectMedia } from './media';
 let ws: WebSocket | null = null;
 /** s = seat index while sitting, -1 otherwise */
 export const myPos = { x: 1.0, z: 3.8, ry: Math.PI, s: -1 };
+/** set by People: the server says seat s already has somebody */
+export const seatTaken = { f: (_s: number) => {} };
 
 export function join(name: string, g: 'f' | 'm', auth: { code?: string; pw?: string }) {
   ws?.close();
@@ -26,6 +28,8 @@ export function join(name: string, g: 'f' | 'm', auth: { code?: string; pw?: str
       live.delete(m.id); set((st) => { const p = { ...st.players }; delete p[m.id]; return { players: p }; });
     } else if (m.t === 'move') {
       live.set(m.id, { x: m.x, z: m.z, ry: m.ry, mv: m.mv, s: m.s ?? -1 });
+    } else if (m.t === 'stand') {
+      seatTaken.f(m.s);
     } else if (m.t === 'invite') {
       set({ invite: m.code });
     } else if (m.t === 'error') {
@@ -44,5 +48,7 @@ export function sendMove(mv: boolean) {
   if (m === sent) return; sent = m; ws.send(m); // standing still sends nothing
 }
 // Heartbeat: the Cloudflare room answers it without waking up and drops people whose device vanished. The exact text matters. The Node server ignores it.
+// A hidden tab stops drawing, so say 'standing still' first; otherwise the others see endless walking on the spot.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) { last = 0; sendMove(false); } });
 setInterval(() => { if (ws?.readyState === 1) ws.send('{"t":"ping"}'); }, 20_000);
 export function requestInvite() { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'invite' })); }

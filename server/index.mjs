@@ -82,7 +82,10 @@ wss.on('connection', (ws, req) => {
       all({ t: 'join', p: pub(p) }, id);
     } else if (m.t === 'move' && me) {
       const f = (v, a, b) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : 0);
-      me.x = f(m.x, -3.4, 3.4); me.z = f(m.z, -2.9, 2.9); me.ry = f(m.ry, -10, 10); me.mv = m.mv ? 1 : 0; me.s = Number.isInteger(m.s) ? Math.max(-1, Math.min(31, m.s)) : -1;
+      me.x = f(m.x, -4.5, 4.5); me.z = f(m.z, -6, 6); me.ry = f(Math.atan2(Math.sin(m.ry), Math.cos(m.ry)), -4, 4); me.mv = m.mv ? 1 : 0; // the room's walls, see ROOM in Office.tsx
+      let s = Number.isInteger(m.s) ? Math.max(-1, Math.min(31, m.s)) : -1;
+      if (s >= 0 && s !== me.s && [...players.values()].some((q) => q !== me && q.s === s)) { send(ws, { t: 'stand', s }); s = -1; } // two people pressed Sit at once: the first keeps the seat
+      me.s = s;
       all({ t: 'move', id: me.id, x: me.x, z: me.z, ry: me.ry, mv: me.mv, s: me.s }, me.id);
     } else if (m.t === 'invite' && me?.admin) {
       for (const [k, e] of invites) if (e < Date.now()) invites.delete(k);

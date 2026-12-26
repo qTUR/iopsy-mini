@@ -21,7 +21,10 @@ const code = await invite();
 const [B, b] = await join({ name: 'Omar', code: code.toLowerCase() });
 ok(b?.t === 'welcome' && !b.admin && b.players.length === 2, 'guest enters with a code'); ok((await get(A, 'join'))?.p.id === b.id, 'host sees the guest join');
 { const [w, r] = await join({ name: 'y', code }); ok(r?.code === 'code', 'a code works once'); w.close(); }
-tx(B, { t: 'move', x: 99, z: 1, ry: 2, mv: 1, s: 3 }); { const m = await get(A, 'move'); ok(m?.id === b.id && m.x === 3.4 && m.s === 3, 'moves relayed and clamped'); }
+tx(B, { t: 'move', x: 99, z: 1, ry: 2, mv: 1, s: 3 }); { const m = await get(A, 'move'); ok(m?.id === b.id && m.x === 4.5 && m.s === 3, 'moves relayed and clamped'); }
+tx(B, { t: 'move', x: -3.3, z: -5.43, ry: 20, mv: 0, s: 0 }); { const m = await get(A, 'move'); ok(m?.z === -5.43 && m.x === -3.3 && Math.abs(Math.sin(m.ry) - Math.sin(20)) < 1e-6, 'a sofa seat and a full turn arrive unchanged'); }
+tx(A, { t: 'move', x: -3.3, z: -5.43, ry: 0, mv: 0, s: 0 }); ok((await get(A, 'stand'))?.s === 0 && (await get(B, 'move'))?.s === -1, 'a taken seat is refused');
+tx(A, { t: 'move', x: -2.4, z: -5.43, ry: 0, mv: 0, s: 1 }); ok((await get(B, 'move'))?.s === 1, 'the free seat beside it works');
 ok(!(await get(B, 'move', 300)), 'a mover gets no echo');
 tx(B, { t: 'invite' }); ok(!(await get(B, 'invite', 500)), 'a guest cannot make codes');
 B.send('{"t":"ping"}'); ok(await get(B, 'pong'), 'heartbeat answered');
