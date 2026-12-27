@@ -29,5 +29,6 @@ Phones on the same Wi-Fi need HTTPS for mic/camera (browser rule) — use a tunn
 - Test: `cloudflare/test.mjs` (its first lines say how).
 
 ## Speed
-- `src/perf.ts` notices browsers that draw on the processor (no graphics card, or acceleration switched off) and turns on a light mode: fewer triangles, cheaper shaders, at most 30 frames a second. Every device lowers its resolution by itself when frames get slow.
-- `public/models/*.lod.bin` are the light mode's shorter triangle lists. Rebuild them with `tools/lod.mjs` after changing a character model.
+- `src/perf.ts` notices browsers that draw on the processor (no graphics card, or acceleration switched off). `src/scene/Painter.tsx` then paints the room and garden once, at full sharpness, whenever the camera rests, and draws only the people over it; while the camera moves it draws everything smaller, with fewer triangles. A device with a graphics card gets the same treatment by itself if its frames turn out slow; the rest draw everything every frame.
+- Anything that never moves belongs on layer `STILL` (`markStill`); call `restage()` when it changes.
+- `public/models/**/*.lod.bin` are the shorter triangle lists. Rebuild them with `tools/lod.mjs` after changing a model.

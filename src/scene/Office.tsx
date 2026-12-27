@@ -6,6 +6,7 @@ import Details, { framedButterfly } from './Details';
 import { paintingTexture } from './tex';
 import { software } from '../perf';
 import { cheap } from './cheap';
+import { addShort, markStill, restage, STILL_CLEAR } from './Painter';
 
 /** Long rectangular room. Glass: east wall (almost full length) + the right part of the north wall, meeting at a white corner post. Door in the south wall. */
 export const ROOM = { x0: -4.5, x1: 4.5, z0: -6, z1: 6, h: 3.8 };
@@ -34,6 +35,12 @@ const KN = 0.45, GT = 3.3, NG0 = -1.0, EG1 = 4.5;
 
 // The room is modelled and light-baked offline (work/blender/room.py). Lightmaps and vertex colours store light / LM_RANGE.
 const DIR = '/models/room/', LM_RANGE = 4, GAIN = 1.3, LM_NAMES = ['floor', 'ceil', 'walls', 'furn'];
+/** Shorter triangle lists for weak devices, see tools/lod.mjs */
+async function shortLists(room: THREE.Object3D) {
+  const r = await fetch(DIR + 'room.lod.bin'); if (!r.ok) return; const b = await r.arrayBuffer(), h = new Uint32Array(b, 0, (b.byteLength >> 2)), list: number[][] = [];
+  let i = 0; for (; h[i]; i += 3) list.push([h[i], h[i + 1], h[i + 2]]); let at = (i + 1) * 4;
+  for (const [v, full, n] of list) { const short = new THREE.BufferAttribute(new Uint16Array(b.slice(at, at + n * 2)), 1); at += n * 2; room.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g?.index?.count === full && g.attributes.position.count === v) addShort(g, short); }); }
+}
 function Room() {
   const gltf = useLoader(GLTFLoader, DIR + 'room.glb');
   const lms = useLoader(THREE.TextureLoader, LM_NAMES.map((n) => `${DIR}lm_${n}.jpg`));
@@ -50,7 +57,7 @@ function Room() {
       m.renderOrder = /^(furn|vc)/.test(LM_NAMES[i] ?? 'vc') ? 1 : 2; // front to back: people, furniture, walls, garden; hidden pixels are then skipped
       src.dispose();
     });
-    return gltf.scene;
+    markStill(gltf.scene); restage(); void shortLists(gltf.scene).catch(() => {}); return gltf.scene;
   }, [gltf, lms]);
   return <primitive object={scene} />;
 }
@@ -59,8 +66,8 @@ function Glass() {
   const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#eaf4fb', roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.06, depthWrite: false }), []);
   const { x1, z0 } = ROOM, nw = x1 - NG0, ew = EG1 - z0;
   return <>
-    <mesh position={[(NG0 + x1) / 2, (KN + GT) / 2, z0 - 0.12]} material={glass}><planeGeometry args={[nw, GT - KN]} /></mesh>
-    <mesh position={[x1 + 0.12, (KN + GT) / 2, (z0 + EG1) / 2]} rotation={[0, -Math.PI / 2, 0]} material={glass}><planeGeometry args={[ew, GT - KN]} /></mesh>
+    <mesh position={[(NG0 + x1) / 2, (KN + GT) / 2, z0 - 0.12]} material={glass} layers-mask={1 << STILL_CLEAR}><planeGeometry args={[nw, GT - KN]} /></mesh>
+    <mesh position={[x1 + 0.12, (KN + GT) / 2, (z0 + EG1) / 2]} rotation={[0, -Math.PI / 2, 0]} material={glass} layers-mask={1 << STILL_CLEAR}><planeGeometry args={[ew, GT - KN]} /></mesh>
   </>;
 }
 
@@ -100,7 +107,7 @@ export default function Office() {
     <group>
       <Room />
       {!software && <Glass />}
-      <Frames />
+      <group ref={markStill}><Frames /></group>
       <Details />
     </group>
   );

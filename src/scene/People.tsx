@@ -5,6 +5,7 @@ import { buildGlbAvatar } from '../glbAvatar';
 import { live, useGame, type Person } from '../store';
 import { myPos, seatTaken, sendMove } from '../net';
 import { touch, isTouchDevice } from '../config';
+import { software } from '../perf';
 import { OBSTACLES, SEATS, ROOM } from './Office';
 import { blobTexture } from './tex';
 
@@ -40,7 +41,7 @@ function Blob() {
 }
 function Figure({ g, onMove }: { g: 'f' | 'm'; onMove: { current: { moving: boolean; s: number } } }) {
   const built = useMemo(() => buildGlbAvatar({ g, c: 0 }), [g]);
-  useFrame((_, dt) => { const q = SEATS[onMove.current.s]; built.setSit(!!q, q?.y); built.update(Math.min(dt, 0.05), onMove.current.moving, 1); });
+  useFrame(({ camera }, dt) => { const q = SEATS[onMove.current.s]; if (software) { const e = built.group.matrixWorld.elements; built.setFar(Math.hypot(camera.position.x - e[12], camera.position.z - e[14]) > 4.5); } built.setSit(!!q, q?.y); built.update(Math.min(dt, 0.05), onMove.current.moving, 1); });
   return <primitive object={built.group} />;
 }
 function Tag({ p, me }: { p: Person; me: boolean }) {
