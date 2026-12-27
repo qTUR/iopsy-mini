@@ -11,16 +11,21 @@ if (software) document.documentElement.classList.add('soft');
 /** 3D pixels per screen pixel, finest first. Below half the room turns to mush, so it stops there. */
 export function levels(max: number): number[] { return [max, 1.25, 1, 0.8, 0.65, 0.5].filter((v) => v <= max); }
 
-/** Decides when to change resolution. Fed with the time between drawn frames; answers -1 (coarser), 1 (finer) or 0. Timing alone can't tell why a frame is slow, so it goes up rarely and backs off if that didn't hold. */
-export function governor(slow: number, fast: number) {
-  let sum = 0, n = 0, good = 0, need = 5, skip = 1, up = false;
-  return (ms: number): -1 | 0 | 1 => {
-    if (ms > 1500) { sum = n = 0; skip = 1; return 0; } // the tab was hidden
-    sum += ms; n++; if (sum < 1200 || n < 4) return 0;
-    const avg = sum / n; sum = n = 0;
+/** Decides when to change resolution. Fed with the time between drawn frames; answers how many steps finer (+), coarser (-1) or 0. It goes by the middle frame of each stretch,
+ *  so one hitch (somebody walks in, the tab was behind another window) never costs quality, and only after two slow stretches in a row. After a failed try upwards it waits longer. */
+export function governor(slow: number, fast: number, roomy = 0) {
+  let sum = 0, t: number[] = [], good = 0, bad = 0, need = 2, skip = 1, up = false;
+  const step = (ms: number): number => {
+    sum += ms; t.push(ms); if (sum < 1200 || t.length < 5) return 0;
+    const mid = t.sort((a, b) => a - b)[t.length >> 1]; sum = 0; t = [];
     if (skip > 0) { skip--; return 0; } // loading and resizing make a slow moment
-    if (avg > slow) { good = 0; if (up) need = Math.min(120, need * 4); up = false; skip = 1; return -1; }
-    if (avg < fast) { if (++good >= need) { good = 0; up = true; skip = 1; return 1; } } else good = 0;
+    if (mid > slow) { good = 0; if (++bad < 2) return 0; bad = 0; if (up) need = Math.min(120, need * 4); up = false; skip = 1; return -1; }
+    bad = 0;
+    if (mid < fast && ++good >= need) { good = 0; up = true; skip = 1; return mid < roomy ? 9 : 1; } // plenty to spare: straight back to full
+    if (mid >= fast) good = 0;
     return 0;
   };
+  /** the page was hidden: what was measured so far says nothing */
+  const reset = () => { sum = 0; t = []; good = bad = 0; skip = 1; };
+  return { step, reset };
 }

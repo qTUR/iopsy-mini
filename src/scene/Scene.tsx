@@ -15,12 +15,13 @@ const START = software ? Math.max(0, LEVELS.indexOf(0.65)) : 0;
 /** Keeps the picture moving: drops resolution when frames get slow. In software mode it also draws at most 30 times a second, to leave the processor for voice and camera. */
 function Pace() {
   const setDpr = useThree((s) => s.setDpr), advance = useThree((s) => s.advance), at = useRef(START), last = useRef(0);
-  const judge = useMemo(() => (software ? governor(50, 36.5) : governor(37, 18)), []);
+  const judge = useMemo(() => (software ? governor(50, 36.5) : governor(37, 18, 11)), []);
   const get = useThree((s) => s.get); useEffect(() => { (window as unknown as { __three: unknown }).__three = get; }, [get]);
   useFrame(() => {
-    const n = performance.now(), step = last.current ? judge(n - last.current) : 0; last.current = n;
+    const n = performance.now(), step = last.current ? judge.step(n - last.current) : 0; last.current = n;
     const to = Math.max(0, Math.min(LEVELS.length - 1, at.current - step)); if (to !== at.current) { at.current = to; setDpr(LEVELS[to]); }
   });
+  useEffect(() => { const f = () => { last.current = 0; judge.reset(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [judge]);
   useEffect(() => {
     if (!software) return; const t0 = performance.now(); let id = 0, drawn = 0;
     const f = (t: number) => { id = requestAnimationFrame(f); if (t - drawn < 30) return; drawn = t; advance(Math.max(0.001, (t - t0) / 1000)); };

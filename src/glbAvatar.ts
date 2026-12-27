@@ -17,6 +17,7 @@ const load = (g: 'm' | 'f', c = 0) => {
   }));
   return cache.get(url)!;
 };
+const balls = new Map<string, THREE.Sphere>();
 export const preloadAvatars = () => { void load('m'); void load('f'); };
 
 // أسماء العظام حسب الهيكل المولَّد
@@ -39,7 +40,7 @@ export function buildGlbAvatar(look: Look): BuiltAvatar {
   void load(look.g, look.c).then((src) => {
     const model = clone(src);
     root.add(model); root.updateMatrixWorld(true);
-    model.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.skeleton.update(); m.computeBoundingSphere(); m.boundingSphere!.radius *= 1.6; }); // measured once, roomy enough for sitting; people behind the camera are skipped
+    model.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.skeleton.update(); const key = look.g + (look.c ?? 0); let ball = balls.get(key); if (!ball) { m.computeBoundingSphere(); ball = m.boundingSphere!.clone(); ball.radius *= 1.6; balls.set(key, ball); } m.boundingSphere = ball.clone(); }); // measured once, roomy enough for sitting; people behind the camera are skipped
     const rootQi = root.getWorldQuaternion(new THREE.Quaternion()).invert();
     model.traverse((o) => {
       for (const key in NAMES) if (NAMES[key as BoneKey].test(o.name.replace(/[^a-z0-9]/gi, ''))) {
