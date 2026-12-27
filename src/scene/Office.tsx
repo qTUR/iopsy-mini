@@ -4,6 +4,8 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import Details, { framedButterfly } from './Details';
 import { paintingTexture } from './tex';
+import { software } from '../perf';
+import { cheap } from './cheap';
 
 /** Long rectangular room. Glass: east wall (almost full length) + the right part of the north wall, meeting at a white corner post. Door in the south wall. */
 export const ROOM = { x0: -4.5, x1: 4.5, z0: -6, z1: 6, h: 3.8 };
@@ -42,9 +44,10 @@ function Room() {
       const src = m.material as THREE.MeshStandardMaterial, i = LM_NAMES.findIndex((n) => m.name.startsWith(n) || !!m.parent?.name.startsWith(n));
       if (src.map) src.map.anisotropy = 8;
       // unlit: baked light only. MeshBasicMaterial divides the lightmap by PI.
-      m.material = i >= 0
+      m.material = cheap(i >= 0
         ? new THREE.MeshBasicMaterial({ map: src.map, color: src.color, lightMap: lms[i], lightMapIntensity: LM_RANGE * Math.PI * GAIN })
-        : new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(LM_RANGE * GAIN), side: THREE.DoubleSide });
+        : new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(LM_RANGE * GAIN), side: THREE.DoubleSide }));
+      m.renderOrder = /^(furn|vc)/.test(LM_NAMES[i] ?? 'vc') ? 1 : 2; // front to back: people, furniture, walls, garden; hidden pixels are then skipped
       src.dispose();
     });
     return gltf.scene;
@@ -96,7 +99,7 @@ export default function Office() {
   return (
     <group>
       <Room />
-      <Glass />
+      {!software && <Glass />}
       <Frames />
       <Details />
     </group>

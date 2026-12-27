@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { software } from '../perf';
 // All textures are drawn on canvases at start-up (no image files, tiny download).
 let seed = 7;
 export const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -10,7 +11,7 @@ export function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; if (repeat) t.repeat.set(...repeat);
-  t.anisotropy = 8; return t;
+  t.anisotropy = software ? 1 : 8; return t;
 }
 /** light oak planks, staggered joints, grain; also returns a matching bump/roughness map */
 export function plankTextures(rep: [number, number]) {

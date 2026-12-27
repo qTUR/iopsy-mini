@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { useGame } from './store';
 import { join } from './net';
 import Hud from './ui/Hud';
+import { software } from './perf';
 const Scene = lazy(() => import('./scene/Scene'));
 
 function Join() {
@@ -25,6 +26,7 @@ function Join() {
           ? <input type="password" autoComplete="current-password" placeholder="Host password · كلمة سر المضيف" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
           : <input maxLength={12} autoCapitalize="characters" placeholder="Invite code · كود الدعوة" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && go()} />}
         <button className="go" disabled={!g || busy || (host ? !pw : !code.trim())} onClick={go}>{busy ? '…' : 'Enter · دخول'}</button>
+        {software && <p className="softnote"><b>الوضع الخفيف شغّال</b> لأن متصفحك يرسم بالمعالج. لو جهازك فيه كرت شاشة: إعدادات المتصفح ← System ← Graphics acceleration، وبعدها أعد تشغيله.<small>Light mode: this browser draws without the graphics card. Turn on graphics acceleration in its settings, under System, for the full picture.</small></p>}
         {n && <div className="err" key={nk}>{n}</div>}
       </div>
     </div>

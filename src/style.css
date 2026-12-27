@@ -37,3 +37,6 @@ canvas{display:block;touch-action:none}
 .mode{display:flex;gap:6px;margin:10px 0 6px}.mode button{flex:1;padding:8px;border-radius:10px;border:1px solid #c9b79c;background:transparent;color:inherit;font:inherit;cursor:pointer}.mode button.on{background:#c9a574;color:#2b1d10;border-color:#c9a574}
 .invite{position:fixed;top:max(8px,env(safe-area-inset-top));right:10px;z-index:20;display:flex;flex-direction:column;gap:6px;align-items:flex-end}/* right side: the camera tiles start on the left */.invite>button,.icode button{padding:8px 12px;border-radius:10px;border:0;background:#c9a574;color:#2b1d10;font:inherit;font-weight:600;cursor:pointer}.icode{background:rgba(30,22,14,.88);color:#fff;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.icode b{font-size:24px;letter-spacing:4px}.icode small{opacity:.7}
 @media(max-width:600px){.topbar{gap:7px;padding:6px 10px;font-size:12px}.invite>button{padding:7px 10px;font-size:13px}}
+.softnote{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:#fff6e0;color:#5a4310;font-size:13px;line-height:1.6;direction:rtl}.softnote small{display:block;direction:ltr;margin-top:4px;opacity:.8}
+/* blurring what is behind a panel is very slow without a graphics card */
+.soft *{backdrop-filter:none!important}

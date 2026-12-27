@@ -27,3 +27,7 @@ Phones on the same Wi-Fi need HTTPS for mic/camera (browser rule) — use a tunn
 - Voice, camera and screen go straight between the people in the room (`src/mesh.ts`), with Cloudflare Realtime TURN as the relay when a network blocks direct links. Each person uploads once per listener, so quality steps down as the room fills.
 - Secrets (Settings > Variables and secrets, type Secret): `ADMIN_PASSWORD`, without which nobody can enter, and `TURN_KEY_ID` + `TURN_KEY_API_TOKEN` from Realtime > TURN Server. If `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are all set, LiveKit is used instead.
 - Test: `cloudflare/test.mjs` (its first lines say how).
+
+## Speed
+- `src/perf.ts` notices browsers that draw on the processor (no graphics card, or acceleration switched off) and turns on a light mode: fewer triangles, cheaper shaders, at most 30 frames a second. Every device lowers its resolution by itself when frames get slow.
+- `public/models/*.lod.bin` are the light mode's shorter triangle lists. Rebuild them with `tools/lod.mjs` after changing a character model.

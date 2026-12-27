@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { software } from './perf';
 export type EmoteName = 'wave' | 'chest' | 'clap' | 'nose' | 'thumb';
 interface Look { g: 'm' | 'f'; c?: number }
 interface BuiltAvatar { group: THREE.Group; sitting: boolean; setSit(v: boolean, seatY?: number): void; retain(): void; release(): void; setExpression(): void; emote(n: EmoteName): void; update(dt: number, moving: boolean, speed: number): void }
@@ -9,8 +10,9 @@ interface BuiltAvatar { group: THREE.Group; sitting: boolean; setSit(v: boolean,
 const cache = new Map<string, Promise<THREE.Object3D>>();
 const load = (g: 'm' | 'f', c = 0) => {
   const url = `/models/${g === 'f' ? 'woman' : 'man'}${c === 1 ? '2' : ''}.glb`; // c: رقم الشكل (0 أو 1)
-  if (!cache.has(url)) cache.set(url, new GLTFLoader().loadAsync(url).then((r) => {
-    r.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; const mat = m.material as THREE.MeshStandardMaterial; mat.metalness = 0; mat.roughness = Math.max(mat.roughness, 0.75); } });
+  if (!cache.has(url)) cache.set(url, Promise.all([new GLTFLoader().loadAsync(url), software ? fetch(url.replace('.glb', '.lod.bin')).then((x) => (x.ok ? x.arrayBuffer() : null)).catch(() => null) : null]).then(([r, lod]) => {
+    r.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { if (lod?.byteLength) m.geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(lod), 1)); /* fewer triangles, same shape */
+      const mat = m.material as THREE.MeshStandardMaterial; mat.metalness = 0; mat.roughness = Math.max(mat.roughness, 0.75); if (software) m.material = new THREE.MeshLambertMaterial({ map: mat.map, color: mat.color, side: mat.side }); } });
     return r.scene;
   }));
   return cache.get(url)!;
@@ -37,6 +39,7 @@ export function buildGlbAvatar(look: Look): BuiltAvatar {
   void load(look.g, look.c).then((src) => {
     const model = clone(src);
     root.add(model); root.updateMatrixWorld(true);
+    model.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.skeleton.update(); m.computeBoundingSphere(); m.boundingSphere!.radius *= 1.6; }); // measured once, roomy enough for sitting; people behind the camera are skipped
     const rootQi = root.getWorldQuaternion(new THREE.Quaternion()).invert();
     model.traverse((o) => {
       for (const key in NAMES) if (NAMES[key as BoneKey].test(o.name.replace(/[^a-z0-9]/gi, ''))) {
