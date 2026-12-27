@@ -7,19 +7,27 @@ export type EmoteName = 'wave' | 'chest' | 'clap' | 'nose' | 'thumb';
 interface Look { g: 'm' | 'f'; c?: number }
 interface BuiltAvatar { group: THREE.Group; sitting: boolean; setSit(v: boolean, seatY?: number): void; retain(): void; release(): void; setExpression(): void; setFar(v: boolean): void; emote(n: EmoteName): void; update(dt: number, moving: boolean, speed: number): void }
 
+/** Weak devices: the coarser figure for people across the room, coloured per point instead of from a picture. See tools/lod.mjs for the file. */
+const fars = new Map<THREE.BufferGeometry, { geo: THREE.BufferGeometry; mat: THREE.Material }>();
+function unpack(m: THREE.Mesh, b: ArrayBuffer) {
+  const [near, far, n] = new Uint32Array(b, 0, 3); let at = 12;
+  const part = <T,>(T: { new (b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, count: number) => { const a = new T(b, at, count); at += Math.ceil(count * T.BYTES_PER_ELEMENT / 4) * 4; return a; };
+  m.geometry.setIndex(new THREE.BufferAttribute(part(Uint16Array, near), 1));
+  const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(part(Uint16Array, far), 1));
+  geo.setAttribute('position', new THREE.BufferAttribute(part(Float32Array, n * 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(part(Float32Array, n * 3), 3)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(part(Float32Array, n * 4), 4));
+  geo.setAttribute('color', new THREE.BufferAttribute(part(Uint16Array, n * 3), 3, true)); geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(part(Uint16Array, n * 4), 4));
+  fars.set(m.geometry, { geo, mat: new THREE.MeshLambertMaterial({ vertexColors: true, side: (m.material as THREE.Material).side }) });
+}
 const cache = new Map<string, Promise<THREE.Object3D>>();
 const load = (g: 'm' | 'f', c = 0) => {
   const url = `/models/${g === 'f' ? 'woman' : 'man'}${c === 1 ? '2' : ''}.glb`; // c: رقم الشكل (0 أو 1)
   if (!cache.has(url)) cache.set(url, Promise.all([new GLTFLoader().loadAsync(url), software ? fetch(url.replace('.glb', '.lod.bin')).then((x) => (x.ok ? x.arrayBuffer() : null)).catch(() => null) : null]).then(([r, lod]) => {
-    r.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { if (lod?.byteLength) { const [a, b] = new Uint32Array(lod, 0, 2), far = new THREE.BufferGeometry(); for (const k in m.geometry.attributes) far.setAttribute(k, m.geometry.attributes[k]); /* same points, fewer triangles */
-      m.geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(lod, 8, a), 1)); far.setIndex(new THREE.BufferAttribute(new Uint16Array(lod, 8 + a * 2, b), 1)); fars.set(m.geometry, far); }
+    r.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { if (lod?.byteLength) unpack(m, lod);
       const mat = m.material as THREE.MeshStandardMaterial; mat.metalness = 0; mat.roughness = Math.max(mat.roughness, 0.75); if (software) m.material = new THREE.MeshLambertMaterial({ map: mat.map, color: mat.color, side: mat.side }); } });
     return r.scene;
   }));
   return cache.get(url)!;
 };
-/** the coarser shape of a figure, for weak devices */
-const fars = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
 const balls = new Map<string, THREE.Sphere>();
 export const preloadAvatars = () => { void load('m'); void load('f'); };
 
@@ -39,11 +47,11 @@ function turn(r: Rig | undefined, x: number, y: number, z: number) {
 export function buildGlbAvatar(look: Look): BuiltAvatar {
   const root = new THREE.Group();
   const rig: Partial<Record<BoneKey, Rig>> = {};
-  let skin: THREE.SkinnedMesh | null = null, near: THREE.BufferGeometry | null = null, isFar = false, hipY = 0, ready = false, armDown = 0.6;
+  let skin: THREE.SkinnedMesh | null = null, near: THREE.BufferGeometry | null = null, skinMat: THREE.Material | null = null, isFar = false, hipY = 0, ready = false, armDown = 0.6;
   void load(look.g, look.c).then((src) => {
     const model = clone(src);
     root.add(model); root.updateMatrixWorld(true);
-    model.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.skeleton.update(); const key = look.g + (look.c ?? 0); let ball = balls.get(key); if (!ball) { m.computeBoundingSphere(); ball = m.boundingSphere!.clone(); ball.radius *= 1.6; balls.set(key, ball); } m.boundingSphere = ball.clone(); skin = m; near = m.geometry; }); // measured once, roomy enough for sitting; people behind the camera are skipped
+    model.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.skeleton.update(); const key = look.g + (look.c ?? 0); let ball = balls.get(key); if (!ball) { m.computeBoundingSphere(); ball = m.boundingSphere!.clone(); ball.radius *= 1.6; balls.set(key, ball); } m.boundingSphere = ball.clone(); skin = m; near = m.geometry; skinMat = m.material as THREE.Material; }); // measured once, roomy enough for sitting; people behind the camera are skipped
     const rootQi = root.getWorldQuaternion(new THREE.Quaternion()).invert();
     model.traverse((o) => {
       for (const key in NAMES) if (NAMES[key as BoneKey].test(o.name.replace(/[^a-z0-9]/gi, ''))) {
@@ -63,7 +71,7 @@ export function buildGlbAvatar(look: Look): BuiltAvatar {
     group: root,
     get sitting() { return st.sitT > 0.5; },
     setSit(v, y) { st.sitT = v ? 1 : 0; if (y !== undefined) st.seatY = y; },
-    setFar(v) { if (v === isFar || !skin) return; isFar = v; const f = fars.get(near!); if (f) skin.geometry = v ? f : near!; },
+    setFar(v) { if (v === isFar || !skin) return; isFar = v; const f = fars.get(near!); if (f) { skin.geometry = v ? f.geo : near!; skin.material = v ? f.mat : skinMat!; } },
     retain() { /* الأشكال مشتركة بين النسخ */ }, release() { /* */ }, setExpression() { /* الوجه مرسوم */ },
     emote(n) { st.em = { n, t: 0, d: n === 'clap' ? 3 : n === 'thumb' ? 2.2 : 2.4 }; },
     update(dt, moving, speed) {

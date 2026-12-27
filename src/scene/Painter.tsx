@@ -53,11 +53,11 @@ class Weak {
     if (at.p.distanceToSquared(cam.position) > 4e-6 || 1 - Math.abs(at.q.dot(cam.quaternion)) > 1e-7) { at.p.copy(cam.position); at.q.copy(cam.quaternion); this.calm = 0; this.painted = 0; } else this.calm++;
     if (this.painted && ((paintAgain && now > paintAgain) || now - this.painted > 60_000 || this.depth.width !== gl.domElement.width || this.depth.height !== gl.domElement.height)) this.painted = 0; // new picture, new window size, or the wall clock moved on
     if (this.calm >= 3 && !this.painted) {
-      scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && o.layers.isEnabled(0)) (Array.isArray(m) ? m : [m]).forEach(coverable); });
       this.scale(this.full); this.paint(scene, cam); at.p.copy(cam.position); at.q.copy(cam.quaternion); this.painted = now; if (now > paintAgain) paintAgain = 0;
     }
     const rest = !!this.painted; if (rest !== this.resting) { this.resting = rest; this.wall.style.visibility = rest ? 'visible' : 'hidden'; }
     cover.uRoomOn.value = rest ? 1 : 0;
+    if (rest) scene.traverseVisible((o) => { const m = (o as THREE.Mesh).material; if (m && o.layers.isEnabled(0)) (Array.isArray(m) ? m : [m]).forEach(coverable); }); // also whoever has just walked in
     if (rest) { gl.setClearAlpha(0); cam.layers.set(0); } else { this.scale(this.full * ratio); this.detail(true); gl.setClearAlpha(1); cam.layers.enableAll(); }
     gl.render(scene, cam);
   }
